@@ -135,8 +135,8 @@ export function SubjectForm({
                 onClick={() => setColor(option)}
                 aria-label={`Color ${option}`}
                 aria-pressed={color === option}
-                className="flex size-9 items-center justify-center rounded-full ring-offset-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                style={{ backgroundColor: option, boxShadow: color === option ? `0 0 0 3px white, 0 0 0 5px ${option}` : undefined }}
+                className="flex size-9 items-center justify-center rounded-full ring-offset-2 ring-offset-abyss transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nebula"
+                style={{ backgroundColor: option, boxShadow: color === option ? `0 0 0 3px #0f2d3a, 0 0 0 5px ${option}` : undefined }}
               >
                 {color === option && <Check className="size-4 text-white" />}
               </button>

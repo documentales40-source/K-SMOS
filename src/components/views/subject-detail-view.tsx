@@ -33,7 +33,7 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
   if (!subject) {
     return (
       <EmptyState icon={ClipboardList} title="Materia no encontrada" description="Puede que se haya eliminado en otro dispositivo.">
-        <Link href="/materias" className="text-sm font-semibold text-indigo-600">
+        <Link href="/materias" className="text-sm font-semibold text-nebula">
           Volver a Materias
         </Link>
       </EmptyState>
@@ -47,7 +47,7 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
 
   return (
     <>
-      <Link href="/materias" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+      <Link href="/materias" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg">
         <ArrowLeft className="size-4" /> Materias
       </Link>
 
@@ -55,8 +55,8 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
         <div className="absolute inset-x-0 top-0 h-1.5" style={{ backgroundColor: subject.color }} />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{subject.name}</h1>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <h1 className="text-2xl font-bold tracking-tight text-fg">{subject.name}</h1>
+            <p className="mt-0.5 text-sm text-muted">
               {[subject.code, subject.credits ? `${subject.credits} UV` : null, cycle?.name].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -64,36 +64,36 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
             <IconButton label="Editar materia" onClick={() => setSubjectFormOpen(true)}>
               <Pencil className="size-4" />
             </IconButton>
-            <IconButton label="Eliminar materia" onClick={() => setDeleteSubjectOpen(true)} className="hover:text-red-600">
+            <IconButton label="Eliminar materia" onClick={() => setDeleteSubjectOpen(true)} className="hover:text-red-400">
               <Trash2 className="size-4" />
             </IconButton>
           </div>
         </div>
         <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Promedio</p>
-            <p className="text-2xl font-bold tabular-nums text-slate-900">{formatGrade(stats.average)}</p>
+          <div className="rounded-xl bg-deep/60 p-3">
+            <p className="text-xs text-muted">Promedio</p>
+            <p className="text-2xl font-bold tabular-nums text-fg">{formatGrade(stats.average)}</p>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Evaluado</p>
-            <p className="text-2xl font-bold tabular-nums text-slate-900">{stats.evaluatedPercent}%</p>
+          <div className="rounded-xl bg-deep/60 p-3">
+            <p className="text-xs text-muted">Evaluado</p>
+            <p className="text-2xl font-bold tabular-nums text-fg">{stats.evaluatedPercent}%</p>
           </div>
-          <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Puntos ganados</p>
-            <p className="text-2xl font-bold tabular-nums text-slate-900">{stats.earnedPoints.toFixed(2)}</p>
+          <div className="rounded-xl bg-deep/60 p-3">
+            <p className="text-xs text-muted">Puntos ganados</p>
+            <p className="text-2xl font-bold tabular-nums text-fg">{stats.earnedPoints.toFixed(2)}</p>
           </div>
         </div>
         <div className="mt-4 space-y-1.5">
-          <div className="flex justify-between text-xs text-slate-500">
+          <div className="flex justify-between text-xs text-muted">
             <span>Porcentaje evaluado</span>
             <span>Asignado: {stats.plannedPercent}% de 100%</span>
           </div>
-          <ProgressBar value={stats.evaluatedPercent} color={subject.color} />
+          <ProgressBar value={stats.evaluatedPercent} />
         </div>
       </Card>
 
       <div className="mb-3 mt-6 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-900">Actividades evaluadas</h2>
+        <h2 className="text-lg font-semibold text-fg">Actividades evaluadas</h2>
         <Button
           size="sm"
           onClick={() => setEvaluationForm({ open: true, evaluation: null })}
@@ -112,7 +112,7 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
         />
       ) : (
         <Card className="p-0 sm:p-0">
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-nebula/10">
             {evaluations.map((evaluation) => (
               <li key={evaluation.id} className="flex items-center gap-3 px-4 py-3">
                 <button
@@ -121,20 +121,20 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-800">{evaluation.name}</p>
-                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                      <span className="font-semibold text-slate-600">{evaluation.weight}%</span>
+                    <p className="truncate font-medium text-fg">{evaluation.name}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                      <span className="font-semibold text-muted">{evaluation.weight}%</span>
                       {evaluation.due_date && (
                         <span className="inline-flex items-center gap-1">
                           <CalendarDays className="size-3" /> {formatShortDate(evaluation.due_date)}
                         </span>
                       )}
-                      {evaluation.grade === null && <span className="text-amber-600">Pendiente</span>}
+                      {evaluation.grade === null && <span className="text-amber-300">Pendiente</span>}
                     </p>
                   </div>
                   <GradeBadge value={evaluation.grade} />
                 </button>
-                <IconButton label="Eliminar actividad" onClick={() => setToDelete(evaluation)} className="hover:text-red-600">
+                <IconButton label="Eliminar actividad" onClick={() => setToDelete(evaluation)} className="hover:text-red-400">
                   <Trash2 className="size-4" />
                 </IconButton>
               </li>

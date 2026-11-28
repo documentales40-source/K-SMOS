@@ -85,7 +85,7 @@ export function CalendarView() {
         actions={
           activeCycle && (
             <>
-              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              <div className="inline-flex rounded-xl border border-nebula/15 bg-abyss/60 p-1">
                 {([
                   ["month", LayoutGrid, "Mes"],
                   ["agenda", List, "Agenda"],
@@ -97,7 +97,7 @@ export function CalendarView() {
                     aria-pressed={view === value}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                      view === value ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:text-slate-800",
+                      view === value ? "bg-nebula/15 text-nebula" : "text-muted hover:text-fg",
                     )}
                   >
                     <Icon className="size-4" /> {label}
@@ -118,7 +118,7 @@ export function CalendarView() {
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <Card className="p-3 sm:p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-semibold capitalize text-slate-900">
+              <h2 className="text-lg font-semibold capitalize text-fg">
                 {MONTHS[month.getMonth()]} {month.getFullYear()}
               </h2>
               <div className="flex items-center gap-1">
@@ -133,7 +133,7 @@ export function CalendarView() {
                 </IconButton>
               </div>
             </div>
-            <div className="grid grid-cols-7 text-center text-xs font-medium text-slate-500">
+            <div className="grid grid-cols-7 text-center text-xs font-medium text-muted">
               {WEEKDAYS_SHORT.map((day) => (
                 <div key={day} className="py-1.5">
                   {day}
@@ -157,14 +157,14 @@ export function CalendarView() {
                     aria-pressed={isSelected}
                     className={cn(
                       "flex min-h-14 flex-col items-stretch rounded-xl border p-1 text-left transition-colors sm:min-h-24 sm:p-1.5",
-                      isSelected ? "border-indigo-400 bg-indigo-50/60" : "border-transparent hover:bg-slate-50",
+                      isSelected ? "border-nebula/60 bg-nebula/10" : "border-transparent hover:bg-nebula/5",
                       !inMonth && "opacity-40",
                     )}
                   >
                     <span
                       className={cn(
                         "mx-auto flex size-7 items-center justify-center rounded-full text-sm sm:mx-0",
-                        isToday ? "bg-indigo-600 font-semibold text-white" : "text-slate-700",
+                        isToday ? "bg-nebula font-semibold text-deep" : "text-fg/90",
                       )}
                     >
                       {date.getDate()}
@@ -185,14 +185,14 @@ export function CalendarView() {
                           <span
                             key={event.id}
                             className="block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium"
-                            style={{ backgroundColor: `${color}1f`, color }}
+                            style={{ backgroundColor: `${color}26`, color }}
                           >
                             {event.name} · {event.weight}%
                           </span>
                         );
                       })}
                       {events.length > 2 && (
-                        <span className="block px-1 text-[11px] text-slate-500">+{events.length - 2} más</span>
+                        <span className="block px-1 text-[11px] text-muted">+{events.length - 2} más</span>
                       )}
                     </span>
                   </button>
@@ -204,17 +204,17 @@ export function CalendarView() {
           <Card className="h-fit">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">
+                <p className="text-xs font-medium uppercase tracking-wide text-nebula">
                   {relativeDays(daysUntil(selected))}
                 </p>
-                <h3 className="font-semibold capitalize text-slate-900">{formatLongDate(selected)}</h3>
+                <h3 className="font-semibold capitalize text-fg">{formatLongDate(selected)}</h3>
               </div>
               <IconButton label="Agregar evaluación este día" onClick={() => openNew(selected)} disabled={!activeSubjects.length}>
                 <Plus className="size-5" />
               </IconButton>
             </div>
             {selectedEvents.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">Sin evaluaciones este día.</p>
+              <p className="py-6 text-center text-sm text-muted">Sin evaluaciones este día.</p>
             ) : (
               <div className="-mx-3">
                 {selectedEvents.map((event) => (
@@ -232,12 +232,12 @@ export function CalendarView() {
         </div>
       ) : (
         <div className="space-y-4">
-          <label className="flex items-center gap-2 text-sm text-slate-600">
+          <label className="flex items-center gap-2 text-sm text-muted">
             <input
               type="checkbox"
               checked={showPast}
               onChange={(e) => setShowPast(e.target.checked)}
-              className="size-4 rounded border-slate-300 accent-indigo-600"
+              className="size-4 rounded border-nebula/25 accent-nebula"
             />
             Mostrar evaluaciones pasadas
           </label>
@@ -257,8 +257,8 @@ export function CalendarView() {
               return (
                 <section key={date}>
                   <h3 className="mb-1.5 flex items-baseline gap-2 px-1">
-                    <span className="font-semibold capitalize text-slate-900">{formatLongDate(date)}</span>
-                    <span className={cn("text-xs font-medium", days < 0 ? "text-slate-400" : days <= 2 ? "text-red-600" : "text-indigo-600")}>
+                    <span className="font-semibold capitalize text-fg">{formatLongDate(date)}</span>
+                    <span className={cn("text-xs font-medium", days < 0 ? "text-muted/70" : days <= 2 ? "text-pulse" : "text-nebula")}>
                       {relativeDays(days)}
                     </span>
                   </h3>

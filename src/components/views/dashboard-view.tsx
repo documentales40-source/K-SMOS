@@ -52,9 +52,9 @@ function StatCard({
         <Icon className="size-5" />
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-medium text-slate-500">{label}</p>
-        <p className="truncate text-2xl font-bold tabular-nums text-slate-900">{value}</p>
-        {detail && <p className="truncate text-xs text-slate-500">{detail}</p>}
+        <p className="text-xs font-medium text-muted">{label}</p>
+        <p className="truncate text-2xl font-bold tabular-nums text-fg">{value}</p>
+        {detail && <p className="truncate text-xs text-muted">{detail}</p>}
       </div>
     </Card>
   );
@@ -73,10 +73,20 @@ export function DashboardView() {
   const name = user?.email ? user.email.split("@")[0] : null;
 
   const header = (
-    <PageHeader
+    <>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-96 md:-top-32"
+        style={{
+          background:
+            "radial-gradient(55% 70% at 50% 0%, rgba(57, 212, 226, 0.13), transparent 70%), radial-gradient(45% 90% at 12% 0%, rgba(15, 45, 58, 0.9), transparent 70%)",
+        }}
+      />
+      <PageHeader
       title={name ? `${greeting}, ${name}` : greeting}
       subtitle={<span className="capitalize">{formatLongDate(today)}{activeCycle ? ` · ${activeCycle.name}` : ""}</span>}
-    />
+      />
+    </>
   );
 
   if (!activeCycle) {
@@ -96,6 +106,7 @@ export function DashboardView() {
     .slice(0, 5);
   const next = upcoming[0];
   const nextSubject = next ? subjectById.get(next.subject_id) : undefined;
+  const nextIsUrgent = next ? daysUntil(next.due_date!, now) <= 2 : false;
 
   return (
     <>
@@ -106,29 +117,29 @@ export function DashboardView() {
           label="Promedio global del ciclo"
           value={formatGrade(average)}
           detail={average === null ? "Aún sin notas" : "Según actividades calificadas"}
-          tone="bg-indigo-50 text-indigo-600"
+          tone="bg-nebula/15 text-nebula"
         />
         <StatCard
           icon={BookOpen}
           label="Materias activas"
           value={activeSubjects.length}
           detail={activeCycle.name}
-          tone="bg-emerald-50 text-emerald-600"
+          tone="bg-nebula/15 text-nebula"
         />
         <StatCard
           icon={Hourglass}
           label="Próxima evaluación"
           value={next ? countdown(next.due_date!, now) : "—"}
           detail={next ? `${next.name} · ${nextSubject?.name ?? ""}` : "Nada pendiente con fecha"}
-          tone="bg-amber-50 text-amber-600"
+          tone={nextIsUrgent ? "bg-pulse/15 text-pulse" : "bg-nebula/15 text-nebula"}
         />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Card>
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900">Próximas evaluaciones</h2>
-            <Link href="/calendario" className="inline-flex items-center text-sm font-medium text-indigo-600">
+            <h2 className="font-semibold text-fg">Próximas evaluaciones</h2>
+            <Link href="/calendario" className="inline-flex items-center text-sm font-medium text-nebula">
               Calendario <ChevronRight className="size-4" />
             </Link>
           </div>
@@ -147,7 +158,7 @@ export function DashboardView() {
                       <span
                         className={cn(
                           "shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold",
-                          days <= 2 ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-600",
+                          days <= 2 ? "bg-pulse/15 text-pulse" : "bg-white/5 text-muted",
                         )}
                       >
                         {relativeDays(days)}
@@ -162,8 +173,8 @@ export function DashboardView() {
 
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900">Progreso por materia</h2>
-            <Link href="/materias" className="inline-flex items-center text-sm font-medium text-indigo-600">
+            <h2 className="font-semibold text-fg">Progreso por materia</h2>
+            <Link href="/materias" className="inline-flex items-center text-sm font-medium text-nebula">
               Materias <ChevronRight className="size-4" />
             </Link>
           </div>
@@ -178,11 +189,11 @@ export function DashboardView() {
                     <Link href={`/materias/${subject.id}`} className="block">
                       <div className="mb-1.5 flex items-center gap-2">
                         <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: subject.color }} />
-                        <span className="flex-1 truncate text-sm font-medium text-slate-800">{subject.name}</span>
-                        <span className="text-xs text-slate-500">{stats.evaluatedPercent}% evaluado</span>
+                        <span className="flex-1 truncate text-sm font-medium text-fg">{subject.name}</span>
+                        <span className="text-xs text-muted">{stats.evaluatedPercent}% evaluado</span>
                         <GradeBadge value={stats.average} />
                       </div>
-                      <ProgressBar value={stats.evaluatedPercent} color={subject.color} />
+                      <ProgressBar value={stats.evaluatedPercent} />
                     </Link>
                   </li>
                 );

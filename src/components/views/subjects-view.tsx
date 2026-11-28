@@ -42,12 +42,12 @@ export function SubjectsView() {
         <NoActiveCycle />
       ) : (
         <div className="space-y-5">
-          <Card className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+          <Card className="flex flex-wrap items-center justify-between gap-4 relative overflow-hidden border-nebula/30 bg-gradient-to-br from-abyss to-deep text-fg">
             <div>
-              <p className="text-sm text-indigo-100">Promedio global del ciclo</p>
-              <p className="mt-1 text-4xl font-bold tabular-nums">{formatGrade(globalAverage)}</p>
+              <p className="text-sm text-muted">Promedio global del ciclo</p>
+              <p className="mt-1 text-4xl font-bold tabular-nums text-nebula">{formatGrade(globalAverage)}</p>
             </div>
-            <div className="text-right text-sm text-indigo-100">
+            <div className="text-right text-sm text-muted">
               <p>
                 {activeSubjects.length} {activeSubjects.length === 1 ? "materia" : "materias"}
               </p>
@@ -74,27 +74,27 @@ export function SubjectsView() {
                   <li key={subject.id}>
                     <Link
                       href={`/materias/${subject.id}`}
-                      className="group block h-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md"
+                      className="group block h-full rounded-2xl border border-nebula/15 bg-abyss/80 p-4 shadow-lg shadow-black/20 backdrop-blur-md transition hover:border-nebula/40 hover:shadow-[0_0_24px_-8px_rgba(57,212,226,0.4)]"
                     >
                       <div className="flex items-start gap-3">
                         <span className="mt-1 h-10 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: subject.color }} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold text-slate-900">{subject.name}</p>
-                          <p className="text-xs text-slate-500">
+                          <p className="truncate font-semibold text-fg">{subject.name}</p>
+                          <p className="text-xs text-muted">
                             {[subject.code, subject.credits ? `${subject.credits} UV` : null].filter(Boolean).join(" · ") ||
                               `${evaluations.length} actividades`}
                           </p>
                         </div>
                         <GradeBadge value={stats.average} />
-                        <ChevronRight className="mt-0.5 size-5 shrink-0 text-slate-300 transition group-hover:text-slate-500" />
+                        <ChevronRight className="mt-0.5 size-5 shrink-0 text-muted/40 transition group-hover:text-muted" />
                       </div>
                       <div className="mt-4 space-y-1.5">
-                        <p className="text-sm text-slate-600">
+                        <p className="text-sm text-muted">
                           Promedio: <strong className="tabular-nums">{formatGrade(stats.average)}</strong>
-                          <span className="mx-1.5 text-slate-300">|</span>
+                          <span className="mx-1.5 text-muted/40">|</span>
                           Evaluado: <strong className="tabular-nums">{stats.evaluatedPercent}%</strong>
                         </p>
-                        <ProgressBar value={stats.evaluatedPercent} color={subject.color} />
+                        <ProgressBar value={stats.evaluatedPercent} />
                       </div>
                     </Link>
                   </li>

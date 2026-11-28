@@ -114,12 +114,12 @@ export function EvaluationForm({ open, onClose, evaluation, subjectId, defaultDa
       <form id={id} onSubmit={handleSubmit} className="space-y-4" noValidate>
         <Field label="Materia" htmlFor={`${id}-subject`}>
           {subjectLocked && lockedSubject ? (
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
+            <div className="flex items-center gap-2 rounded-xl border border-nebula/15 bg-deep/60 px-3 py-2.5 text-sm">
               <span className="size-3 rounded-full" style={{ backgroundColor: lockedSubject.color }} />
               {lockedSubject.name}
             </div>
           ) : activeSubjects.length === 0 ? (
-            <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+            <p className="rounded-xl bg-amber-400/10 px-3 py-2.5 text-sm text-amber-200">
               Primero agrega una materia en el ciclo activo.
             </p>
           ) : (

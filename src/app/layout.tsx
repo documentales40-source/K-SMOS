@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Organiza tu vida universitaria: materias, notas, calendario y más.",
   applicationName: "UniHub",
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, title: "UniHub", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "UniHub", statusBarStyle: "black" },
   formatDetection: { telephone: false },
   icons: {
     icon: [
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#4f46e5",
+  themeColor: "#091118",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

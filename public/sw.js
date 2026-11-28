@@ -1,5 +1,5 @@
 // Service worker de UniHub: permite instalar la app y abrirla sin conexión.
-const CACHE = "unihub-v2";
+const CACHE = "unihub-v3";
 const PAGES = ["/", "/login", "/materias", "/calendario", "/tareas", "/recursos", "/finanzas"];
 const OFFLINE_URLS = [...PAGES, "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
@@ -8,11 +8,22 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
+// Conserva páginas y scripts guardados del caché anterior (salvo íconos, que cambian con el tema).
+async function migrateCache(key) {
+  const [previous, current] = await Promise.all([caches.open(key), caches.open(CACHE)]);
+  for (const request of await previous.keys()) {
+    if (new URL(request.url).pathname.startsWith("/icons/") || (await current.match(request))) continue;
+    const response = await previous.match(request);
+    if (response) await current.put(request, response);
+  }
+  await caches.delete(key);
+}
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map(migrateCache)))
       .then(() => self.clients.claim()),
   );
 });
