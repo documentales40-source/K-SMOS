@@ -56,6 +56,9 @@ as $$
 declare
   total numeric;
 begin
+  -- Bloquea la materia para que dos guardados simultáneos no superen el 100%.
+  perform 1 from public.subjects where id = new.subject_id for update;
+
   select coalesce(sum(weight), 0) into total
   from public.evaluations
   where subject_id = new.subject_id and id <> new.id;
@@ -110,6 +113,9 @@ language plpgsql
 security invoker
 as $$
 begin
+  if not exists (select 1 from public.academic_cycles where id = target and user_id = auth.uid()) then
+    raise exception 'El ciclo ya no existe' using errcode = 'no_data_found';
+  end if;
   update public.academic_cycles set is_active = false
     where user_id = auth.uid() and is_active and id <> target;
   update public.academic_cycles set is_active = true
