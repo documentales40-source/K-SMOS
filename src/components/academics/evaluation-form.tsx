@@ -38,8 +38,8 @@ export function EvaluationForm({ open, onClose, evaluation, subjectId, defaultDa
     setGrade(evaluation?.grade != null ? evaluation.grade.toFixed(2) : "");
     setDate(evaluation?.due_date ?? defaultDate ?? "");
     setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     // Solo se reinicia al abrir u otra actividad, no cuando llegan datos de otro dispositivo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, evaluation?.id, subjectId, defaultDate]);
 
   const subjectLocked = Boolean(evaluation || subjectId);
