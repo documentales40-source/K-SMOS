@@ -19,21 +19,38 @@ function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[
   return row;
 }
 
+const PAGE_SIZE = 1000;
+
+async function selectAll<K extends TableName>(client: SupabaseClient, table: K): Promise<TableRows[K][]> {
+  const rows: TableRows[K][] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await client
+      .from(table)
+      .select("*")
+      .order("created_at")
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as TableRows[K][]));
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
+}
+
 export function createSupabaseRepository(client: SupabaseClient, userId: string): Repository {
+  const knownIds = new Set<string>();
   return {
     async loadAll(): Promise<Snapshot> {
       const [cycles, subjects, evaluations] = await Promise.all([
-        client.from("academic_cycles").select("*").order("created_at"),
-        client.from("subjects").select("*").order("created_at"),
-        client.from("evaluations").select("*").order("created_at"),
+        selectAll(client, "academic_cycles"),
+        selectAll(client, "subjects"),
+        selectAll(client, "evaluations"),
       ]);
-      for (const result of [cycles, subjects, evaluations]) {
-        if (result.error) throw result.error;
-      }
+      knownIds.clear();
+      for (const row of [...cycles, ...subjects, ...evaluations]) knownIds.add(row.id);
       return {
-        cycles: cycles.data ?? [],
-        subjects: (subjects.data ?? []).map((row) => normalize("subjects", row)),
-        evaluations: (evaluations.data ?? []).map((row) => normalize("evaluations", row)),
+        cycles,
+        subjects: subjects.map((row) => normalize("subjects", row)),
+        evaluations: evaluations.map((row) => normalize("evaluations", row)),
       };
     },
 
@@ -61,12 +78,16 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
 
     subscribe(onChange) {
       const channel = client.channel(`unihub-${userId}`);
+      const filter = `user_id=eq.${userId}`;
       for (const table of TABLES) {
-        channel.on(
-          "postgres_changes",
-          { event: "*", schema: "public", table, filter: `user_id=eq.${userId}` },
-          () => onChange(),
-        );
+        channel
+          .on("postgres_changes", { event: "INSERT", schema: "public", table, filter }, () => onChange())
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table, filter }, () => onChange())
+          // Supabase no puede filtrar DELETE (con RLS solo envía el id): se ignoran los ids ajenos.
+          .on("postgres_changes", { event: "DELETE", schema: "public", table }, (payload) => {
+            const id = (payload.old as { id?: string }).id;
+            if (id && knownIds.has(id)) onChange();
+          });
       }
       channel.subscribe();
       return () => {
