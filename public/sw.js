@@ -1,6 +1,7 @@
 // Service worker de UniHub: permite instalar la app y abrirla sin conexión.
-const CACHE = "unihub-v1";
-const OFFLINE_URLS = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE = "unihub-v2";
+const PAGES = ["/", "/login", "/materias", "/calendario", "/tareas", "/recursos", "/finanzas"];
+const OFFLINE_URLS = [...PAGES, "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE_URLS)));
@@ -46,7 +47,13 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE).then((cache) => cache.put(request, copy));
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
+        .catch(async () => {
+          const cached = await caches.match(request, { ignoreSearch: true });
+          if (cached) return cached;
+          // /materias/[id] sin copia: se abre la lista de materias en lugar del inicio.
+          const section = PAGES.find((page) => page !== "/" && url.pathname.startsWith(`${page}/`));
+          return (await caches.match(section ?? "/")) || Response.error();
+        }),
     );
   }
 });
