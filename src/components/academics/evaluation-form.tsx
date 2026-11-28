@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useData } from "@/components/providers/data-provider";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select } from "@/components/ui/form";
@@ -27,9 +27,11 @@ export function EvaluationForm({ open, onClose, evaluation, subjectId, defaultDa
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initial = useRef<Evaluation | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    initial.current = evaluation ?? null;
     setSelectedSubject(evaluation?.subject_id ?? subjectId ?? activeSubjects[0]?.id ?? "");
     setName(evaluation?.name ?? "");
     setWeight(evaluation ? String(evaluation.weight) : "");
@@ -37,7 +39,8 @@ export function EvaluationForm({ open, onClose, evaluation, subjectId, defaultDa
     setDate(evaluation?.due_date ?? defaultDate ?? "");
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, evaluation, subjectId, defaultDate]);
+    // Solo se reinicia al abrir u otra actividad, no cuando llegan datos de otro dispositivo.
+  }, [open, evaluation?.id, subjectId, defaultDate]);
 
   const subjectLocked = Boolean(evaluation || subjectId);
   const available = useMemo(
@@ -74,8 +77,14 @@ export function EvaluationForm({ open, onClose, evaluation, subjectId, defaultDa
     };
     setBusy(true);
     try {
-      if (evaluation) await updateEvaluation(evaluation.id, values);
-      else await createEvaluation(values);
+      if (evaluation) {
+        // Solo se envían los campos cambiados para no pisar ediciones hechas en otro dispositivo.
+        const original = initial.current ?? evaluation;
+        const patch = Object.fromEntries(
+          Object.entries(values).filter(([key, value]) => original[key as keyof typeof values] !== value),
+        ) as Partial<typeof values>;
+        if (Object.keys(patch).length > 0) await updateEvaluation(evaluation.id, patch);
+      } else await createEvaluation(values);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
