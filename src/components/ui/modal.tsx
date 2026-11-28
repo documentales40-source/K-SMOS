@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { X } from "lucide-react";
+import { Button, IconButton } from "./button";
+import { FormError } from "./form";
+
+interface ModalProps {
+  open: boolean;
+  title: string;
+  onClose(): void;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}
+
+export function Modal({ open, title, onClose, children, footer }: ModalProps) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-deep/80" onClick={onClose} aria-hidden />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-nebula/15 bg-abyss shadow-2xl shadow-black/50 sm:max-w-lg sm:rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-nebula/10 px-5 py-4">
+          <h2 id={titleId} className="text-lg font-semibold text-fg">
+            {title}
+          </h2>
+          <IconButton label="Cerrar" onClick={onClose}>
+            <X className="size-5" />
+          </IconButton>
+        </div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        {footer && (
+          <div className="flex justify-end gap-2 border-t border-nebula/10 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = "Eliminar",
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  message: React.ReactNode;
+  confirmLabel?: string;
+  onConfirm(): Promise<void>;
+  onClose(): void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleConfirm = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={handleConfirm} loading={busy}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm text-muted">
+        <div>{message}</div>
+        <FormError message={error} />
+      </div>
+    </Modal>
+  );
+}
