@@ -57,7 +57,7 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-fg">{subject.name}</h1>
             <p className="mt-0.5 text-sm text-muted">
-              {[subject.code, subject.credits ? `${subject.credits} UV` : null, cycle?.name].filter(Boolean).join(" · ")}
+              {[subject.code, `${subject.uv} UV`, cycle?.name].filter(Boolean).join(" · ")}
             </p>
           </div>
           <div className="flex gap-1">
@@ -79,7 +79,7 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
             <p className="text-2xl font-bold tabular-nums text-fg">{stats.evaluatedPercent}%</p>
           </div>
           <div className="rounded-xl bg-deep/60 p-3">
-            <p className="text-xs text-muted">Puntos ganados</p>
+            <p className="text-xs text-muted">Si lo pendiente fuera 0.00</p>
             <p className="text-2xl font-bold tabular-nums text-fg">{stats.earnedPoints.toFixed(2)}</p>
           </div>
         </div>

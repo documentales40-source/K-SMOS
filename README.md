@@ -6,9 +6,10 @@ App personal de organización universitaria (y, en próximas fases, financiera).
 
 - **Inicio de sesión** con correo y contraseña. Si todavía no configuras Supabase, la app abre en **modo demo** (los datos quedan solo en ese navegador).
 - **Hoy (Dashboard):** promedio global del ciclo, materias activas, cuenta regresiva a la próxima evaluación, próximas 5 evaluaciones y progreso por materia.
-- **Materias y Notas:** ciclos académicos (uno activo), materias con código, color y UV, y actividades evaluadas con porcentaje (máximo 100% por materia), nota de 0.00 a 10.00 y fecha.
+- **Materias y Notas:** ciclos académicos (uno activo), materias con código, color y UV (Unidades Valorativas, entero, 4 por defecto), y actividades evaluadas con porcentaje (máximo 100% por materia), nota de 0.00 a 10.00 y fecha.
   - Promedio de cada materia = promedio ponderado de las actividades **ya calificadas**, más el porcentaje evaluado (ej. "Promedio: 8.45 | Evaluado: 60%").
-  - Promedio global del ciclo = ponderado por UV si todas las materias con nota tienen UV; si no, promedio simple.
+  - Promedio ponderado del ciclo = Σ(nota de la materia × UV) ÷ Σ UV. Entran las materias del ciclo activo con al menos una actividad calificada; junto al promedio se muestra el total de UV consideradas.
+  - En el detalle de cada materia también se ve la nota final si lo pendiente fuera 0.00.
 - **Calendario:** vista mensual y vista agenda (ideal en el celular). Toda actividad con fecha aparece sola en el calendario con el color de su materia. También puedes crear evaluaciones desde el calendario.
 - **Tareas, Recursos y Finanzas:** pantallas "Próximamente" (Fases 2 y 3).
 

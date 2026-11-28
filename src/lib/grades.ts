@@ -7,7 +7,7 @@ export interface SubjectStats {
   evaluatedPercent: number;
   /** Suma de porcentajes de todas las actividades registradas. */
   plannedPercent: number;
-  /** Puntos ya ganados sobre la nota final (0-10). */
+  /** Puntos ya ganados sobre la nota final (0-10): la nota final si lo pendiente fuera 0.00. */
   earnedPoints: number;
 }
 
@@ -35,33 +35,31 @@ export function subjectStats(evaluations: Evaluation[]): SubjectStats {
   };
 }
 
-/**
- * Promedio global del ciclo. Si todas las materias con nota tienen unidades
- * valorativas, se pondera por UV; si no, es un promedio simple.
- */
-export function cycleAverage(
+export interface CycleSummary {
+  /** Σ(promedio materia × UV) / Σ UV, o null si ninguna materia tiene notas. */
+  average: number | null;
+  /** UV de las materias que entran en el cálculo. */
+  totalUV: number;
+  /** Materias con al menos una actividad calificada (las que entran en el cálculo). */
+  gradedSubjects: number;
+}
+
+/** Promedio ponderado del ciclo por UV. Solo cuentan las materias con al menos una nota. */
+export function cycleSummary(
   subjects: Subject[],
   evaluationsBySubject: Map<string, Evaluation[]>,
-): number | null {
-  const graded = subjects
-    .map((subject) => ({
-      subject,
-      average: subjectStats(evaluationsBySubject.get(subject.id) ?? []).average,
-    }))
-    .filter((item): item is { subject: Subject; average: number } => item.average !== null);
-
-  if (graded.length === 0) return null;
-
-  const useCredits = graded.every((item) => (item.subject.credits ?? 0) > 0);
-  if (useCredits) {
-    const totalCredits = graded.reduce((sum, item) => sum + (item.subject.credits ?? 0), 0);
-    const weighted = graded.reduce(
-      (sum, item) => sum + item.average * (item.subject.credits ?? 0),
-      0,
-    );
-    return round(weighted / totalCredits);
+): CycleSummary {
+  let weighted = 0;
+  let totalUV = 0;
+  let gradedSubjects = 0;
+  for (const subject of subjects) {
+    const { average } = subjectStats(evaluationsBySubject.get(subject.id) ?? []);
+    if (average === null) continue;
+    weighted += average * subject.uv;
+    totalUV += subject.uv;
+    gradedSubjects += 1;
   }
-  return round(graded.reduce((sum, item) => sum + item.average, 0) / graded.length);
+  return { average: totalUV > 0 ? round(weighted / totalUV) : null, totalUV, gradedSubjects };
 }
 
 /** Porcentaje que todavía se puede asignar a una materia sin pasar de 100%. */

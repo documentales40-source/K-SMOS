@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FormError, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { SUBJECT_COLORS } from "@/lib/colors";
-import { decimalPlaces, parseDecimal } from "@/lib/parse";
 import type { Subject } from "@/lib/types";
 
 export function SubjectForm({
@@ -26,7 +25,7 @@ export function SubjectForm({
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [color, setColor] = useState(SUBJECT_COLORS[0]);
-  const [credits, setCredits] = useState("");
+  const [uv, setUV] = useState("4");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = useRef<Subject | null>(null);
@@ -38,7 +37,7 @@ export function SubjectForm({
     setName(subject?.name ?? "");
     setCode(subject?.code ?? "");
     setColor(subject?.color ?? SUBJECT_COLORS.find((c) => !used.has(c)) ?? SUBJECT_COLORS[0]);
-    setCredits(subject?.credits != null ? String(subject.credits) : "");
+    setUV(String(subject?.uv ?? 4));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, subject?.id, cycleId]);
@@ -47,19 +46,16 @@ export function SubjectForm({
     event.preventDefault();
     setError(null);
     if (!name.trim()) return setError("Escribe el nombre de la materia.");
-    const creditsValue = parseDecimal(credits);
-    if (creditsValue !== null && (Number.isNaN(creditsValue) || creditsValue <= 0 || creditsValue > 99)) {
-      return setError("Las unidades valorativas deben ser un número mayor que 0.");
-    }
-    if (creditsValue !== null && decimalPlaces(credits) > 1) {
-      return setError("Las unidades valorativas admiten como máximo 1 decimal.");
+    const uvValue = Number(uv.trim());
+    if (!/^\d+$/.test(uv.trim()) || uvValue < 1 || uvValue > 99) {
+      return setError("Las UV deben ser un número entero entre 1 y 99.");
     }
     const values = {
       cycle_id: cycleId,
       name: name.trim(),
       code: code.trim() || null,
       color,
-      credits: creditsValue,
+      uv: uvValue,
     };
     setBusy(true);
     try {
@@ -116,12 +112,12 @@ export function SubjectForm({
               maxLength={30}
             />
           </Field>
-          <Field label="UV / Créditos (opcional)" htmlFor={`${id}-credits`}>
+          <Field label="UV (Unidades Valorativas)" htmlFor={`${id}-uv`}>
             <Input
-              id={`${id}-credits`}
-              inputMode="decimal"
-              value={credits}
-              onChange={(e) => setCredits(e.target.value)}
+              id={`${id}-uv`}
+              inputMode="numeric"
+              value={uv}
+              onChange={(e) => setUV(e.target.value)}
               placeholder="4"
             />
           </Field>

@@ -6,7 +6,7 @@ const TABLES: TableName[] = ["academic_cycles", "subjects", "evaluations"];
 function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[K] {
   if (table === "subjects") {
     const subject = row as TableRows["subjects"];
-    return { ...subject, credits: subject.credits === null ? null : Number(subject.credits) } as TableRows[K];
+    return { ...subject, uv: Number(subject.uv) } as TableRows[K];
   }
   if (table === "evaluations") {
     const evaluation = row as TableRows["evaluations"];

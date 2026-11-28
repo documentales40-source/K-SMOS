@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleAverage, remainingPercent, subjectStats } from "./grades";
+import { cycleSummary, remainingPercent, subjectStats } from "./grades";
 import type { Evaluation, Subject } from "./types";
 
 const evaluation = (overrides: Partial<Evaluation>): Evaluation => ({
@@ -21,7 +21,7 @@ const subject = (overrides: Partial<Subject>): Subject => ({
   name: "Materia",
   code: null,
   color: "#6366f1",
-  credits: null,
+  uv: 4,
   created_at: "",
   ...overrides,
 });
@@ -53,31 +53,28 @@ describe("subjectStats", () => {
   });
 });
 
-describe("cycleAverage", () => {
-  it("pondera por UV cuando todas las materias las tienen", () => {
-    const subjects = [subject({ id: "a", credits: 4 }), subject({ id: "b", credits: 2 })];
+describe("cycleSummary", () => {
+  it("pondera por UV: Σ(nota × UV) / Σ UV", () => {
+    const subjects = [subject({ id: "a", uv: 4 }), subject({ id: "b", uv: 2 })];
     const map = new Map([
       ["a", [evaluation({ subject_id: "a", grade: 9 })]],
       ["b", [evaluation({ subject_id: "b", grade: 6 })]],
     ]);
-    expect(cycleAverage(subjects, map)).toBe(8);
+    expect(cycleSummary(subjects, map)).toEqual({ average: 8, totalUV: 6, gradedSubjects: 2 });
   });
 
-  it("usa promedio simple si falta alguna UV e ignora materias sin notas", () => {
-    const subjects = [
-      subject({ id: "a", credits: 4 }),
-      subject({ id: "b" }),
-      subject({ id: "c", credits: 3 }),
-    ];
+  it("ignora materias sin notas y sus UV", () => {
+    const subjects = [subject({ id: "a", uv: 4 }), subject({ id: "b", uv: 3 }), subject({ id: "c", uv: 5 })];
     const map = new Map([
       ["a", [evaluation({ subject_id: "a", grade: 9 })]],
       ["b", [evaluation({ subject_id: "b", grade: 6 })]],
+      ["c", [evaluation({ subject_id: "c", grade: null })]],
     ]);
-    expect(cycleAverage(subjects, map)).toBe(7.5);
+    expect(cycleSummary(subjects, map)).toEqual({ average: 7.71, totalUV: 7, gradedSubjects: 2 });
   });
 
-  it("devuelve null sin notas", () => {
-    expect(cycleAverage([subject({})], new Map())).toBeNull();
+  it("devuelve null y 0 UV sin notas", () => {
+    expect(cycleSummary([subject({})], new Map())).toEqual({ average: null, totalUV: 0, gradedSubjects: 0 });
   });
 });
 

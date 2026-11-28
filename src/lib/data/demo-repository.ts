@@ -1,3 +1,4 @@
+import type { Subject } from "@/lib/types";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 
 const STORAGE_KEY = "unihub-demo-data-v1";
@@ -11,10 +12,20 @@ const KEY_BY_TABLE = {
   evaluations: "evaluations",
 } as const satisfies Record<TableName, keyof Snapshot>;
 
+// Datos demo guardados antes usaban "credits" (decimal opcional).
+function withUV(subject: Subject & { credits?: number | null }): Subject {
+  if (typeof subject.uv === "number") return subject;
+  const { credits, ...rest } = subject;
+  return { ...rest, uv: Math.min(99, Math.max(1, Math.round(credits ?? 4))) };
+}
+
 function read(): Snapshot {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? { ...empty(), ...JSON.parse(raw) } : empty();
+    if (!raw) return empty();
+    const snapshot: Snapshot = { ...empty(), ...JSON.parse(raw) };
+    snapshot.subjects = snapshot.subjects.map(withUV);
+    return snapshot;
   } catch {
     return empty();
   }
