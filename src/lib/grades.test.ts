@@ -27,6 +27,14 @@ const subject = (overrides: Partial<Subject>): Subject => ({
 });
 
 describe("subjectStats", () => {
+  it("redondea medios centésimos hacia arriba", () => {
+    const stats = subjectStats([
+      evaluation({ weight: 50, grade: 8.05 }),
+      evaluation({ weight: 50, grade: 8.1 }),
+    ]);
+    expect(stats.average).toBe(8.08);
+  });
+
   it("promedia solo las actividades calificadas", () => {
     const stats = subjectStats([
       evaluation({ weight: 20, grade: 8 }),

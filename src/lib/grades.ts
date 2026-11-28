@@ -13,7 +13,7 @@ export interface SubjectStats {
 
 const round = (value: number, decimals = 2) => {
   const factor = 10 ** decimals;
-  return Math.round((value + Number.EPSILON) * factor) / factor;
+  return Math.round(Number((value * factor).toPrecision(12))) / factor;
 };
 
 export function subjectStats(evaluations: Evaluation[]): SubjectStats {
