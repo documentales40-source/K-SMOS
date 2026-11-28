@@ -78,6 +78,10 @@ create trigger evaluations_weight_limit
   for each row execute function public.check_evaluation_weights();
 
 -- ---------- Seguridad: cada usuario solo ve y edita sus datos ----------
+-- Los proyectos nuevos de Supabase no dan permisos por defecto a las tablas creadas por SQL.
+revoke all on public.academic_cycles, public.subjects, public.evaluations from anon;
+grant select, insert, update, delete on public.academic_cycles, public.subjects, public.evaluations to authenticated;
+
 alter table public.academic_cycles enable row level security;
 alter table public.subjects        enable row level security;
 alter table public.evaluations     enable row level security;
