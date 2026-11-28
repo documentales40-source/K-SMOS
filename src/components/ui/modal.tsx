@@ -34,15 +34,15 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-deep/80" onClick={onClose} aria-hidden />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-xl sm:max-w-lg sm:rounded-3xl"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-nebula/15 bg-abyss shadow-2xl shadow-black/50 sm:max-w-lg sm:rounded-3xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+        <div className="flex items-center justify-between border-b border-nebula/10 px-5 py-4">
+          <h2 id={titleId} className="text-lg font-semibold text-fg">
             {title}
           </h2>
           <IconButton label="Cerrar" onClick={onClose}>
@@ -51,7 +51,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex justify-end gap-2 border-t border-nebula/10 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {footer}
           </div>
         )}
@@ -107,7 +107,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="space-y-3 text-sm text-slate-600">
+      <div className="space-y-3 text-sm text-muted">
         <div>{message}</div>
         <FormError message={error} />
       </div>

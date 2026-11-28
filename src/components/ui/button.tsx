@@ -5,10 +5,10 @@ import { cn } from "@/lib/cn";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm",
-  secondary: "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50",
-  ghost: "text-slate-600 hover:bg-slate-100",
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  primary: "bg-nebula font-semibold text-deep hover:bg-[#5fe0eb] shadow-[0_0_20px_-6px_rgba(57,212,226,0.6)]",
+  secondary: "border border-nebula/15 bg-abyss/60 text-fg hover:border-nebula/30 hover:bg-abyss",
+  ghost: "text-muted hover:bg-nebula/10",
+  danger: "bg-red-500 text-white hover:bg-red-600",
 };
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -26,7 +26,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nebula",
         "disabled:cursor-not-allowed disabled:opacity-60",
         size === "sm" ? "h-9 px-3 text-sm" : "h-11 px-4 text-sm",
         VARIANTS[variant],
@@ -53,8 +53,8 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-9 items-center justify-center rounded-lg text-slate-500 transition-colors",
-        "hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-500",
+        "inline-flex size-9 items-center justify-center rounded-lg text-muted transition-colors",
+        "hover:bg-nebula/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-nebula",
         className,
       )}
       {...props}

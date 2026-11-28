@@ -1,5 +1,5 @@
 // Service worker de UniHub: permite instalar la app y abrirla sin conexión.
-const CACHE = "unihub-v2";
+const CACHE = "unihub-v3";
 const PAGES = ["/", "/login", "/materias", "/calendario", "/tareas", "/recursos", "/finanzas"];
 const OFFLINE_URLS = [...PAGES, "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 

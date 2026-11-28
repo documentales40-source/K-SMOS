@@ -2,9 +2,9 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm " +
-  "placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 " +
-  "disabled:bg-slate-50 sm:text-sm";
+  "w-full rounded-xl border border-nebula/15 bg-deep/70 px-3 py-2.5 text-base text-fg shadow-inner shadow-black/20 " +
+  "placeholder:text-muted/70 focus:border-nebula focus:outline-none focus:ring-2 focus:ring-nebula/20 " +
+  "disabled:bg-deep/60 sm:text-sm";
 
 export function Field({
   label,
@@ -21,14 +21,14 @@ export function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-fg/90">
         {label}
       </label>
       {children}
       {error ? (
-        <p className="text-xs text-red-600">{error}</p>
+        <p className="text-xs text-red-400">{error}</p>
       ) : (
-        hint && <p className="text-xs text-slate-500">{hint}</p>
+        hint && <p className="text-xs text-muted">{hint}</p>
       )}
     </div>
   );
@@ -49,7 +49,7 @@ export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<H
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+    <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
       {message}
     </div>
   );

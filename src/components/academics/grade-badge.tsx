@@ -2,10 +2,10 @@ import { cn } from "@/lib/cn";
 import { formatGrade, gradeTone } from "@/lib/grades";
 
 const TONES = {
-  good: "bg-emerald-50 text-emerald-700",
-  warn: "bg-amber-50 text-amber-700",
-  bad: "bg-red-50 text-red-700",
-  none: "bg-slate-100 text-slate-500",
+  good: "bg-emerald-400/10 text-emerald-300",
+  warn: "bg-amber-400/10 text-amber-300",
+  bad: "bg-red-500/10 text-red-300",
+  none: "bg-white/5 text-muted",
 };
 
 export function GradeBadge({ value, className }: { value: number | null; className?: string }) {

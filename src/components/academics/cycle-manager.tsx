@@ -69,9 +69,9 @@ export function CycleManager({ open, onClose }: { open: boolean; onClose(): void
           </form>
           <FormError message={error} />
           {sorted.length === 0 ? (
-            <p className="py-4 text-center text-sm text-slate-500">Aún no tienes ciclos. Crea el primero arriba.</p>
+            <p className="py-4 text-center text-sm text-muted">Aún no tienes ciclos. Crea el primero arriba.</p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+            <ul className="divide-y divide-nebula/10 rounded-2xl border border-nebula/15">
               {sorted.map((cycle) => {
                 const count = subjects.filter((s) => s.cycle_id === cycle.id).length;
                 const editing = editingId === cycle.id;
@@ -84,7 +84,7 @@ export function CycleManager({ open, onClose }: { open: boolean; onClose(): void
                       title={cycle.is_active ? "Ciclo activo" : "Marcar como activo"}
                       className={cn(
                         "flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                        cycle.is_active ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 hover:border-indigo-400",
+                        cycle.is_active ? "border-nebula bg-nebula text-deep" : "border-nebula/25 hover:border-nebula/60",
                       )}
                     >
                       {cycle.is_active && <Check className="size-3.5" />}
@@ -108,8 +108,8 @@ export function CycleManager({ open, onClose }: { open: boolean; onClose(): void
                     ) : (
                       <>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-800">{cycle.name}</p>
-                          <p className="text-xs text-slate-500">
+                          <p className="truncate text-sm font-medium text-fg">{cycle.name}</p>
+                          <p className="text-xs text-muted">
                             {count} {count === 1 ? "materia" : "materias"}
                             {cycle.is_active && " · Activo"}
                           </p>
@@ -123,7 +123,7 @@ export function CycleManager({ open, onClose }: { open: boolean; onClose(): void
                         >
                           <Pencil className="size-4" />
                         </IconButton>
-                        <IconButton label="Eliminar" onClick={() => setToDelete(cycle)} className="hover:text-red-600">
+                        <IconButton label="Eliminar" onClick={() => setToDelete(cycle)} className="hover:text-red-400">
                           <Trash2 className="size-4" />
                         </IconButton>
                       </>
@@ -133,7 +133,7 @@ export function CycleManager({ open, onClose }: { open: boolean; onClose(): void
               })}
             </ul>
           )}
-          <p className="text-xs text-slate-500">Toca el círculo para marcar el ciclo que estás cursando ahora.</p>
+          <p className="text-xs text-muted">Toca el círculo para marcar el ciclo que estás cursando ahora.</p>
         </div>
       </Modal>
       <ConfirmDialog
@@ -158,10 +158,10 @@ export function CycleSwitcher({ onOpen }: { onOpen(): void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+      className="inline-flex items-center gap-1.5 rounded-full border border-nebula/15 bg-abyss/60 px-3 py-1 text-sm font-medium text-fg/90 hover:border-nebula/30 hover:bg-abyss"
     >
       {activeCycle?.name ?? "Sin ciclo activo"}
-      <ChevronDown className="size-4 text-slate-400" />
+      <ChevronDown className="size-4 text-muted/70" />
     </button>
   );
 }
