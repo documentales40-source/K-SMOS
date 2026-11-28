@@ -11,7 +11,7 @@ import { PageLoader } from "@/components/academics/page-loader";
 import { SubjectForm } from "@/components/academics/subject-form";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader, ProgressBar } from "@/components/ui/card";
-import { cycleAverage, formatGrade, subjectStats } from "@/lib/grades";
+import { cycleSummary, formatGrade, subjectStats } from "@/lib/grades";
 
 export function SubjectsView() {
   const { loading, activeCycle, activeSubjects, evaluationsBySubject } = useData();
@@ -20,9 +20,7 @@ export function SubjectsView() {
 
   if (loading) return <PageLoader />;
 
-  const globalAverage = cycleAverage(activeSubjects, evaluationsBySubject);
-  const usesCredits =
-    activeSubjects.length > 0 && activeSubjects.every((subject) => (subject.credits ?? 0) > 0);
+  const summary = cycleSummary(activeSubjects, evaluationsBySubject);
 
   return (
     <>
@@ -44,14 +42,18 @@ export function SubjectsView() {
         <div className="space-y-5">
           <Card className="flex flex-wrap items-center justify-between gap-4 relative overflow-hidden border-nebula/30 bg-gradient-to-br from-abyss to-deep text-fg">
             <div>
-              <p className="text-sm text-muted">Promedio global del ciclo</p>
-              <p className="mt-1 text-4xl font-bold tabular-nums text-nebula">{formatGrade(globalAverage)}</p>
+              <p className="text-sm text-muted">Promedio ponderado del ciclo</p>
+              <p className="mt-1 text-4xl font-bold tabular-nums text-nebula">{formatGrade(summary.average)}</p>
+              <p className="mt-1 text-xs text-muted">Σ(nota × UV) ÷ Σ UV</p>
             </div>
             <div className="text-right text-sm text-muted">
               <p>
-                {activeSubjects.length} {activeSubjects.length === 1 ? "materia" : "materias"}
+                Total: <strong className="text-2xl font-bold tabular-nums text-fg">{summary.totalUV}</strong> UV
               </p>
-              <p>{usesCredits ? "Ponderado por UV" : "Promedio simple"}</p>
+              <p>
+                {summary.gradedSubjects} de {activeSubjects.length}{" "}
+                {activeSubjects.length === 1 ? "materia" : "materias"} con nota
+              </p>
             </div>
           </Card>
 
@@ -81,8 +83,7 @@ export function SubjectsView() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold text-fg">{subject.name}</p>
                           <p className="text-xs text-muted">
-                            {[subject.code, subject.credits ? `${subject.credits} UV` : null].filter(Boolean).join(" · ") ||
-                              `${evaluations.length} actividades`}
+                            {[subject.code, `${subject.uv} UV`].filter(Boolean).join(" · ")}
                           </p>
                         </div>
                         <GradeBadge value={stats.average} />

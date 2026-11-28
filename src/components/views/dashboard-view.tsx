@@ -12,7 +12,7 @@ import { PageLoader } from "@/components/academics/page-loader";
 import { Card, EmptyState, PageHeader, ProgressBar } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatLongDate, parseISODate, relativeDays, daysUntil, toISODate } from "@/lib/dates";
-import { cycleAverage, formatGrade, subjectStats } from "@/lib/grades";
+import { cycleSummary, formatGrade, subjectStats } from "@/lib/grades";
 
 function useNow(intervalMs: number) {
   const [now, setNow] = useState(() => new Date());
@@ -98,7 +98,7 @@ export function DashboardView() {
     );
   }
 
-  const average = cycleAverage(activeSubjects, evaluationsBySubject);
+  const summary = cycleSummary(activeSubjects, evaluationsBySubject);
   const upcoming = activeSubjects
     .flatMap((subject) => evaluationsBySubject.get(subject.id) ?? [])
     .filter((evaluation) => evaluation.due_date && evaluation.due_date >= today && evaluation.grade === null)
@@ -114,9 +114,13 @@ export function DashboardView() {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard
           icon={TrendingUp}
-          label="Promedio global del ciclo"
-          value={formatGrade(average)}
-          detail={average === null ? "Aún sin notas" : "Según actividades calificadas"}
+          label="Promedio ponderado del ciclo"
+          value={formatGrade(summary.average)}
+          detail={
+            summary.average === null
+              ? "Aún sin notas"
+              : `${summary.totalUV} UV · ${summary.gradedSubjects} de ${activeSubjects.length} materias con nota`
+          }
           tone="bg-nebula/15 text-nebula"
         />
         <StatCard

@@ -13,7 +13,8 @@ export interface Subject {
   name: string;
   code: string | null;
   color: string;
-  credits: number | null;
+  /** Unidades valorativas (entero positivo). */
+  uv: number;
   created_at: string;
 }
 
@@ -29,5 +30,5 @@ export interface Evaluation {
 }
 
 export type NewCycle = Pick<AcademicCycle, "name">;
-export type NewSubject = Pick<Subject, "cycle_id" | "name" | "code" | "color" | "credits">;
+export type NewSubject = Pick<Subject, "cycle_id" | "name" | "code" | "color" | "uv">;
 export type NewEvaluation = Pick<Evaluation, "subject_id" | "name" | "weight" | "grade" | "due_date">;

@@ -27,9 +27,26 @@ create table if not exists public.subjects (
   name        text not null check (char_length(name) between 1 and 120),
   code        text check (code is null or char_length(code) <= 30),
   color       text not null default '#6366f1' check (color ~ '^#[0-9a-fA-F]{6}$'),
-  credits     numeric(4,1) check (credits is null or credits > 0),
+  uv          smallint not null default 4 check (uv between 1 and 99),
   created_at  timestamptz not null default now()
 );
+-- Migración segura: bases creadas antes usaban "credits" (decimal opcional); se pasa a "uv" entero.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'subjects' and column_name = 'credits'
+  ) then
+    alter table public.subjects drop constraint if exists subjects_credits_check;
+    alter table public.subjects rename column credits to uv;
+    alter table public.subjects
+      alter column uv type smallint using greatest(1, least(99, round(coalesce(uv, 4))))::smallint,
+      alter column uv set default 4,
+      alter column uv set not null;
+    alter table public.subjects add constraint subjects_uv_check check (uv between 1 and 99);
+  end if;
+end $$;
+
 create index if not exists subjects_user_idx on public.subjects (user_id);
 create index if not exists subjects_cycle_idx on public.subjects (cycle_id);
 

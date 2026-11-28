@@ -16,7 +16,7 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
     name: "Cálculo I",
     code: "MAT115",
     color: "#6366f1",
-    credits: 4,
+    uv: 4,
     evaluations: [
       { name: "Parcial 1", weight: 25, grade: 7.8, due_date: inDays(-20) },
       { name: "Laboratorio 1", weight: 10, grade: 9.2, due_date: inDays(-12) },
@@ -28,7 +28,7 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
     name: "Programación I",
     code: "PRN115",
     color: "#10b981",
-    credits: 4,
+    uv: 4,
     evaluations: [
       { name: "Tarea 1", weight: 15, grade: 9.5, due_date: inDays(-15) },
       { name: "Parcial 1", weight: 30, grade: 8.4, due_date: inDays(-8) },
@@ -40,7 +40,7 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
     name: "Psicología Social",
     code: null,
     color: "#f59e0b",
-    credits: 3,
+    uv: 3,
     evaluations: [
       { name: "Ensayo", weight: 20, grade: 8, due_date: inDays(-5) },
       { name: "Exposición", weight: 30, grade: null, due_date: inDays(1) },
