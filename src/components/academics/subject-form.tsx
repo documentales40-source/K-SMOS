@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormError, Input } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { SUBJECT_COLORS } from "@/lib/colors";
-import { parseDecimal } from "@/lib/parse";
+import { decimalPlaces, parseDecimal } from "@/lib/parse";
 import type { Subject } from "@/lib/types";
 
 export function SubjectForm({
@@ -39,7 +39,7 @@ export function SubjectForm({
     setCredits(subject?.credits != null ? String(subject.credits) : "");
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, subject, cycleId]);
+  }, [open, subject?.id, cycleId]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -48,6 +48,9 @@ export function SubjectForm({
     const creditsValue = parseDecimal(credits);
     if (creditsValue !== null && (Number.isNaN(creditsValue) || creditsValue <= 0 || creditsValue > 99)) {
       return setError("Las unidades valorativas deben ser un número mayor que 0.");
+    }
+    if (creditsValue !== null && decimalPlaces(credits) > 1) {
+      return setError("Las unidades valorativas admiten como máximo 1 decimal.");
     }
     const values = {
       cycle_id: cycleId,
