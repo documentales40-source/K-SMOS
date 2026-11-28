@@ -1,2 +1,95 @@
 # UniHub
-UniHub: app personal de organización universitaria y financiera (PWA con Next.js + Supabase)
+
+App personal de organización universitaria (y, en próximas fases, financiera). Funciona en el navegador y se puede **instalar como app** en Windows, Mac, Android y iPhone. Tus datos se guardan en la nube (Supabase) y se sincronizan en tiempo real entre tu PC y tu celular.
+
+## Fase 1 (incluida)
+
+- **Inicio de sesión** con correo y contraseña. Si todavía no configuras Supabase, la app abre en **modo demo** (los datos quedan solo en ese navegador).
+- **Hoy (Dashboard):** promedio global del ciclo, materias activas, cuenta regresiva a la próxima evaluación, próximas 5 evaluaciones y progreso por materia.
+- **Materias y Notas:** ciclos académicos (uno activo), materias con código, color y UV, y actividades evaluadas con porcentaje (máximo 100% por materia), nota de 0.00 a 10.00 y fecha.
+  - Promedio de cada materia = promedio ponderado de las actividades **ya calificadas**, más el porcentaje evaluado (ej. "Promedio: 8.45 | Evaluado: 60%").
+  - Promedio global del ciclo = ponderado por UV si todas las materias con nota tienen UV; si no, promedio simple.
+- **Calendario:** vista mensual y vista agenda (ideal en el celular). Toda actividad con fecha aparece sola en el calendario con el color de su materia. También puedes crear evaluaciones desde el calendario.
+- **Tareas, Recursos y Finanzas:** pantallas "Próximamente" (Fases 2 y 3).
+
+## Paso 1 · Crear tu proyecto gratis en Supabase
+
+1. Entra a [supabase.com](https://supabase.com) y pulsa **Start your project**. Regístrate (puedes usar tu cuenta de GitHub).
+2. Pulsa **New project**:
+   - **Name:** `unihub`
+   - **Database Password:** inventa una contraseña y guárdala.
+   - **Region:** la más cercana (por ejemplo, *East US*).
+   - Plan **Free**. Pulsa **Create new project** y espera 1-2 minutos.
+
+## Paso 2 · Crear las tablas (ejecutar `schema.sql`)
+
+1. En el menú izquierdo de Supabase abre **SQL Editor** y pulsa **New query**.
+2. Abre el archivo [`supabase/schema.sql`](supabase/schema.sql) de este repositorio, copia **todo** su contenido y pégalo en el editor.
+3. Pulsa **Run**. Debe decir *Success. No rows returned*.
+
+Esto crea las tablas `academic_cycles`, `subjects` y `evaluations`, activa la seguridad por usuario (RLS: cada persona solo ve sus propios datos) y activa la sincronización en tiempo real.
+
+## Paso 3 · Configurar el inicio de sesión
+
+1. Ve a **Authentication > Sign In / Providers > Email** y verifica que **Email** esté activado.
+2. (Opcional, recomendado para uso personal) Desactiva **Confirm email** para poder entrar apenas te registres. Si lo dejas activado, al registrarte te llegará un correo que debes confirmar.
+3. Cuando publiques la app en internet, ve a **Authentication > URL Configuration** y pon la dirección de tu app en **Site URL**.
+
+## Paso 4 · Pegar tus credenciales en `.env.local`
+
+1. En Supabase pulsa **Connect** (arriba) o ve a **Project Settings > API**.
+2. Copia el **Project URL** y la clave **anon public** (también puede aparecer como *publishable key*).
+3. En la carpeta del proyecto, copia `.env.example` con el nombre `.env.local` y pega tus datos:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi...
+```
+
+> La clave *anon* es pública por diseño: la seguridad la da RLS. **Nunca** uses aquí la clave `service_role`.
+
+## Paso 5 · Ejecutar la app en tu computadora
+
+Requisito: [Node.js](https://nodejs.org) 20 o superior.
+
+```bash
+npm install
+npm run dev
+```
+
+Abre <http://localhost:3000>, crea tu cuenta y listo.
+
+Otros comandos:
+
+| Comando | Para qué sirve |
+| --- | --- |
+| `npm run build && npm start` | Versión optimizada (activa el modo sin conexión) |
+| `npm run lint` | Revisa el estilo del código |
+| `npm run typecheck` | Revisa errores de TypeScript |
+| `npm test` | Pruebas de los cálculos de promedios |
+
+## Paso 6 · Publicar e instalar en el celular y la PC
+
+Para usarla en el celular, la app debe estar publicada en internet (con HTTPS). La forma más fácil es [Vercel](https://vercel.com) (gratis):
+
+1. En Vercel pulsa **Add New > Project** e importa este repositorio de GitHub.
+2. En **Environment Variables** agrega `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` con los mismos valores del paso 4.
+3. Pulsa **Deploy**. Copia la dirección que te da Vercel y ponla en Supabase como **Site URL** (paso 3).
+
+Instalar como app:
+
+- **Windows / Mac (Chrome o Edge):** abre la dirección y pulsa el ícono de **Instalar** en la barra de direcciones (o menú ⋮ > *Instalar UniHub*).
+- **Android (Chrome):** menú ⋮ > **Agregar a pantalla de inicio** / **Instalar app**.
+- **iPhone (Safari):** botón **Compartir** > **Agregar a pantalla de inicio**.
+
+## Estructura
+
+```
+src/app/                 Pantallas (login, Hoy, Materias, Calendario, placeholders)
+src/components/          Interfaz (navegación, formularios, vistas)
+src/lib/grades.ts        Cálculo de promedios
+src/lib/data/            Guardado en Supabase o en modo demo (navegador)
+supabase/schema.sql      Tablas, seguridad RLS y tiempo real
+public/manifest.json     Configuración de la app instalable (PWA)
+public/sw.js             Service worker (abrir sin conexión)
+```
