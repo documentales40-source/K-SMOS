@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useRef, useId, useState } from "react";
 import { Check } from "lucide-react";
 import { useData } from "@/components/providers/data-provider";
 import { Button } from "@/components/ui/button";
@@ -29,9 +29,11 @@ export function SubjectForm({
   const [credits, setCredits] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initial = useRef<Subject | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    initial.current = subject ?? null;
     const used = new Set(subjects.filter((s) => s.cycle_id === cycleId).map((s) => s.color));
     setName(subject?.name ?? "");
     setCode(subject?.code ?? "");
@@ -61,8 +63,14 @@ export function SubjectForm({
     };
     setBusy(true);
     try {
-      if (subject) await updateSubject(subject.id, values);
-      else await createSubject(values);
+      if (subject) {
+        // Solo se envían los campos cambiados para no pisar ediciones hechas en otro dispositivo.
+        const original = initial.current ?? subject;
+        const patch = Object.fromEntries(
+          Object.entries(values).filter(([key, value]) => original[key as keyof typeof values] !== value),
+        ) as Partial<typeof values>;
+        if (Object.keys(patch).length > 0) await updateSubject(subject.id, patch);
+      } else await createSubject(values);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
