@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <MobileHeader />
       <div className="md:pl-64">
-        <main className="relative isolate mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-10 md:pt-8 lg:px-10">
+        <main className="relative mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-10 md:pt-8 lg:px-10">
           <DataErrorBanner />
           {children}
         </main>
