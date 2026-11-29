@@ -11,6 +11,8 @@ describe("recursos", () => {
     expect(file("notas.xlsx")).toBe("sheet");
     expect(file("foto", "image/png")).toBe("image");
     expect(file("todo.zip")).toBe("archive");
+    expect(file("raro.constructor")).toBe("file");
+    expect(file("raro.__proto__")).toBe("file");
     expect(link("https://youtu.be/abc")).toBe("video");
     expect(link("https://github.com/u/repo")).toBe("code");
     expect(link("https://drive.google.com/drive/folders/x")).toBe("folder");

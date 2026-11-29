@@ -28,7 +28,7 @@ export function resourceKind(resource: Pick<Resource, "type" | "file_name" | "mi
     return "link";
   }
   const extension = resource.file_name?.split(".").pop()?.toLowerCase() ?? "";
-  if (EXTENSION_KINDS[extension]) return EXTENSION_KINDS[extension];
+  if (Object.hasOwn(EXTENSION_KINDS, extension)) return EXTENSION_KINDS[extension];
   if (resource.mime_type?.startsWith("image/")) return "image";
   if (resource.mime_type === "application/pdf") return "pdf";
   return "file";
