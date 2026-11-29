@@ -28,7 +28,7 @@ export function Segmented<T extends string | number>({
             "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors",
             "focus-visible:outline-2 focus-visible:outline-nebula",
             size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm",
-            value === option.value ? "bg-nebula/15 text-nebula" : "text-muted hover:text-fg",
+            value === option.value ? "bg-gradient-to-r from-nebula/25 to-nebula/10 text-nebula shadow-[0_0_14px_-6px_rgba(57,212,226,0.7)]" : "text-fg/70 hover:text-fg",
           )}
         >
           {option.label}

@@ -2,10 +2,11 @@ import { forwardRef } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "accent" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-nebula font-semibold text-deep hover:bg-[#5fe0eb] shadow-[0_0_20px_-6px_rgba(57,212,226,0.6)]",
+  accent: "bg-pulse font-semibold text-deep hover:bg-[#ff5fa3] shadow-[0_0_22px_-6px_rgba(255,61,142,0.7)]",
   secondary: "border border-nebula/15 bg-abyss/60 text-fg hover:border-nebula/30 hover:bg-abyss",
   ghost: "text-muted hover:bg-nebula/10",
   danger: "bg-red-500 text-white hover:bg-red-600",

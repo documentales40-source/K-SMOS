@@ -14,7 +14,7 @@ export const SAMPLE_PAST_CYCLE_NAME = "Ciclo anterior (ejemplo)";
 
 /** Materias ya cursadas: solo nota final y UV, para que el CUM muestre historial. */
 export const SAMPLE_PAST_SUBJECTS: Omit<NewSubject, "cycle_id">[] = [
-  { name: "Precálculo", code: "MAT105", color: "#6366f1", uv: 4, final_grade: 8.2 },
+  { name: "Precálculo", code: "MAT105", color: "#39d4e2", uv: 4, final_grade: 8.2 },
   { name: "Química General", code: "QUI101", color: "#f59e0b", uv: 4, final_grade: 7.4 },
   { name: "Técnicas de Comunicación", code: "LEN101", color: "#10b981", uv: 3, final_grade: 9.1 },
 ];
@@ -26,7 +26,7 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
   {
     name: "Cálculo I",
     code: "MAT115",
-    color: "#6366f1",
+    color: "#39d4e2",
     uv: 4,
     evaluations: [
       { name: "Parcial 1", weight: 25, grade: 7.8, due_date: inDays(-20) },

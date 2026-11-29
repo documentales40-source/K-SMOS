@@ -173,7 +173,12 @@ export function CategoryChart({ month }: { month: string }) {
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-deep">
                   <div
-                    className={cn("h-full rounded-full", alert ? "bg-pulse/80" : "bg-nebula/80")}
+                    className={cn(
+                      "h-full rounded-full",
+                      alert
+                        ? "bg-gradient-to-r from-[#c2186b] to-pulse shadow-[0_0_10px_rgba(255,61,142,0.55)]"
+                        : "bg-gradient-to-r from-pulse to-nebula shadow-[0_0_10px_rgba(57,212,226,0.4)]",
+                    )}
                     style={{ width: `${(amount / max) * 100}%` }}
                   />
                 </div>
@@ -198,7 +203,7 @@ export function TrendChart({ month }: { month: string }) {
         action={
           <div className="flex gap-3 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-nebula" /> Ingresos</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-muted/50" /> Gastos</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-pulse" /> Gastos</span>
           </div>
         }
       />
@@ -216,8 +221,8 @@ export function TrendChart({ month }: { month: string }) {
                   aria-label={`${formatMonth(m.month)}: ingresos ${formatMoney(m.income)}, gastos ${formatMoney(m.expense)}`}
                   title={`Ingresos ${formatMoney(m.income)} · Gastos ${formatMoney(m.expense)}`}
                 >
-                  <div className="w-1/3 max-w-5 rounded-t-md bg-nebula" style={{ height: `${(m.income / max) * 100}%` }} />
-                  <div className="w-1/3 max-w-5 rounded-t-md bg-muted/50" style={{ height: `${(m.expense / max) * 100}%` }} />
+                  <div className="w-1/3 max-w-5 rounded-t-md bg-gradient-to-t from-nebula/40 to-nebula shadow-[0_0_10px_rgba(57,212,226,0.4)]" style={{ height: `${(m.income / max) * 100}%` }} />
+                  <div className="w-1/3 max-w-5 rounded-t-md bg-gradient-to-t from-pulse/40 to-pulse shadow-[0_0_10px_rgba(255,61,142,0.4)]" style={{ height: `${(m.expense / max) * 100}%` }} />
                 </div>
                 <span className={cn("text-xs capitalize", m.month === month ? "font-semibold text-nebula" : "text-muted")}>
                   {MONTHS[monthNumber - 1].slice(0, 3)}

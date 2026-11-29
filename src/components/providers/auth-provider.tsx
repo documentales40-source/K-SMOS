@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { DEMO_USER_ID } from "@/lib/data/demo-repository";
 
-const DEMO_SESSION_KEY = "unihub-demo-session";
+const DEMO_SESSION_KEY = "kosmos-demo-session";
+const LEGACY_DEMO_SESSION_KEY = "unihub-demo-session";
 
 export interface AppUser {
   id: string;
@@ -43,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) {
-      setUser(localStorage.getItem(DEMO_SESSION_KEY) ? demoUser : null);
+      setUser(localStorage.getItem(DEMO_SESSION_KEY) ?? localStorage.getItem(LEGACY_DEMO_SESSION_KEY) ? demoUser : null);
       setLoading(false);
       return;
     }
@@ -83,6 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const supabase = getSupabase();
     if (supabase) await supabase.auth.signOut();
     localStorage.removeItem(DEMO_SESSION_KEY);
+    localStorage.removeItem(LEGACY_DEMO_SESSION_KEY);
     setUser(null);
   }, []);
 

@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, CalendarDays, Cloud, HardDrive, Loader2 } from "lucide-react";
+import { BookOpen, Cloud, HardDrive, Wallet } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
-import { Logo } from "@/components/layout/logo";
+import { BrandLoader, Logo, LogoMark } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
@@ -52,39 +52,38 @@ export default function LoginPage() {
   };
 
   if (loading || user) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-nebula" aria-label="Cargando" />
-      </div>
-    );
+    return <BrandLoader />;
   }
 
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
-      <section className="relative hidden flex-1 flex-col justify-between overflow-hidden border-r border-nebula/15 bg-deep p-12 text-fg lg:flex">
+      <section className="relative hidden flex-1 flex-col justify-between overflow-hidden border-r border-nebula/15 bg-deep/70 p-12 text-fg lg:flex">
         <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 size-[32rem] rounded-full bg-nebula/15 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-32 size-[30rem] rounded-full bg-abyss blur-3xl" />
-        <div className="relative flex items-center gap-2 text-xl font-bold">UniHub</div>
+        <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-32 size-[30rem] rounded-full bg-pulse/12 blur-3xl" />
         <div className="relative">
-          <h1 className="text-4xl font-bold leading-tight">
-            Tu vida universitaria,
+          <Logo />
+        </div>
+        <div className="relative">
+          <LogoMark className="animate-breathe mb-8 size-28 rounded-3xl" />
+          <h1 className="font-display text-4xl font-semibold leading-tight">
+            Organiza. Aprende.
             <br />
-            <span className="text-nebula">organizada en un solo lugar.</span>
+            <span className="text-nebula">Avanza.</span>
           </h1>
-          <ul className="mt-8 space-y-4 text-muted">
-            <li className="flex items-center gap-3"><BookOpen className="size-5 text-nebula" /> Materias y notas con promedio automático</li>
-            <li className="flex items-center gap-3"><CalendarDays className="size-5 text-nebula" /> Calendario de evaluaciones</li>
+          <ul className="mt-8 space-y-4 text-fg/80">
+            <li className="flex items-center gap-3"><BookOpen className="size-5 text-nebula" /> Materias, notas y promedio de carrera (CUM)</li>
+            <li className="flex items-center gap-3"><Wallet className="size-5 text-pulse" /> Finanzas, presupuestos y metas de ahorro</li>
             <li className="flex items-center gap-3"><Cloud className="size-5 text-nebula" /> Sincronizado entre tu PC y tu celular</li>
           </ul>
         </div>
-        <p className="relative text-sm text-muted">Instálala en tu celular o computadora como una app.</p>
+        <p className="relative text-xs font-medium uppercase tracking-[0.3em] text-muted">Tu vida, en equilibrio</p>
       </section>
 
       <section className="relative isolate flex flex-1 items-center justify-center overflow-hidden px-5 py-10">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 lg:hidden"
-          style={{ background: "radial-gradient(70% 80% at 50% 0%, rgba(57, 212, 226, 0.14), transparent 70%)" }}
+          style={{ background: "radial-gradient(70% 80% at 50% 0%, rgba(57, 212, 226, 0.14), transparent 70%), radial-gradient(50% 60% at 100% 0%, rgba(255, 61, 142, 0.12), transparent 70%)" }}
         />
         <div className="w-full max-w-sm">
           <div className="mb-8 flex justify-center lg:justify-start">
@@ -93,7 +92,7 @@ export default function LoginPage() {
 
           {supabaseEnabled ? (
             <>
-              <h2 className="text-2xl font-bold text-fg">
+              <h2 className="font-display text-2xl font-semibold text-fg">
                 {mode === "login" ? "Bienvenido de nuevo" : "Crea tu cuenta"}
               </h2>
               <p className="mt-1 text-sm text-muted">
@@ -156,7 +155,7 @@ export default function LoginPage() {
             </>
           ) : (
             <>
-              <h2 className="text-2xl font-bold text-fg">Bienvenido a UniHub</h2>
+              <h2 className="font-display text-2xl font-semibold text-fg">Bienvenido a KÓSMOS</h2>
               <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200">
                 <p className="flex items-center gap-2 font-semibold">
                   <HardDrive className="size-4" /> Modo demo local

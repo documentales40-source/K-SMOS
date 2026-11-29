@@ -164,7 +164,7 @@ export function CalendarView() {
                     <span
                       className={cn(
                         "mx-auto flex size-7 items-center justify-center rounded-full text-sm sm:mx-0",
-                        isToday ? "bg-nebula font-semibold text-deep" : "text-fg/90",
+                        isToday ? "bg-pulse font-semibold text-deep shadow-[0_0_14px_rgba(255,61,142,0.65)]" : "text-fg/90",
                       )}
                     >
                       {date.getDate()}
