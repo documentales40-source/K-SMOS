@@ -106,11 +106,12 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
     },
 
     async fileUrl(path, downloadName) {
-      const { data, error } = await client.storage
-        .from(BUCKET)
-        .createSignedUrl(path, SIGNED_URL_SECONDS, downloadName ? { download: downloadName } : undefined);
+      const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS);
       if (error) throw error;
-      return data.signedUrl;
+      // El SDK codifica dos veces la opción `download` (Guía.pdf → Gu%C3%ADa.pdf), así que se agrega aquí.
+      return downloadName
+        ? `${data.signedUrl}&download=${encodeURIComponent(downloadName)}`
+        : data.signedUrl;
     },
 
     async removeFile(path) {
