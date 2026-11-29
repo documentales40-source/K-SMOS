@@ -1,4 +1,4 @@
-import type { AcademicCycle, Evaluation, Resource, Subject, Task } from "../types";
+import type { AcademicCycle, Budget, Evaluation, Resource, SavingsGoal, Subject, Task, Transaction } from "../types";
 
 export interface Snapshot {
   cycles: AcademicCycle[];
@@ -6,6 +6,9 @@ export interface Snapshot {
   evaluations: Evaluation[];
   tasks: Task[];
   resources: Resource[];
+  transactions: Transaction[];
+  budgets: Budget[];
+  savingsGoals: SavingsGoal[];
 }
 
 export interface TableRows {
@@ -14,6 +17,9 @@ export interface TableRows {
   evaluations: Evaluation;
   tasks: Task;
   resources: Resource;
+  transactions: Transaction;
+  budgets: Budget;
+  savings_goals: SavingsGoal;
 }
 
 export type TableName = keyof TableRows;
@@ -26,6 +32,8 @@ export interface Repository {
   update<K extends TableName>(table: K, id: string, patch: Partial<Editable<TableRows[K]>>): Promise<TableRows[K]>;
   remove(table: TableName, id: string): Promise<void>;
   setActiveCycle(id: string): Promise<void>;
+  /** Suma (o resta, si es negativo) un monto a una meta de ahorro de forma atómica. */
+  addToGoal(id: string, delta: number): Promise<SavingsGoal>;
   /** Sube un archivo al bucket privado y devuelve su ruta "<user_id>/...". */
   uploadFile(file: File): Promise<string>;
   /** URL temporal para abrir (o descargar, si se pasa el nombre) un archivo propio. */
@@ -44,6 +52,12 @@ export function friendlyError(error: unknown): string {
         : String(error);
   if (/Failed to fetch|NetworkError|network/i.test(message)) {
     return "No hay conexión. Revisa tu internet e inténtalo de nuevo.";
+  }
+  if (/budgets_unique_category_month/.test(message)) {
+    return "Ya tienes un presupuesto para esa categoría en ese mes.";
+  }
+  if (/savings_goals_current_amount_check/.test(message)) {
+    return "No puedes retirar más de lo ahorrado en la meta.";
   }
   return message;
 }

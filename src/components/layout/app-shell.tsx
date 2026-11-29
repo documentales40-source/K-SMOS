@@ -58,11 +58,6 @@ function Sidebar() {
             >
               <item.icon className="size-5 shrink-0" />
               <span className="flex-1">{item.label}</span>
-              {item.soon && (
-                <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted">
-                  {item.soon}
-                </span>
-              )}
             </Link>
           );
         })}
@@ -115,7 +110,6 @@ function BottomNav() {
                 className={cn(
                   "flex flex-col items-center gap-0.5 px-0.5 py-2 text-[10px] font-medium transition-colors",
                   active ? "text-nebula" : "text-muted",
-                  item.soon && !active && "opacity-60",
                 )}
               >
                 <span className={cn("rounded-full px-3 py-1 transition-colors", active && "bg-nebula/15 shadow-[0_0_14px_-4px_rgba(57,212,226,0.6)]")}>

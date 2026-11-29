@@ -9,7 +9,18 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   );
 }
 
-export function ProgressBar({ value, color, className }: { value: number; color?: string; className?: string }) {
+export function ProgressBar({
+  value,
+  color,
+  tone = "nebula",
+  className,
+}: {
+  value: number;
+  color?: string;
+  /** "pulse" para alertas (por ejemplo, presupuesto casi agotado). */
+  tone?: "nebula" | "pulse";
+  className?: string;
+}) {
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div
@@ -20,7 +31,12 @@ export function ProgressBar({ value, color, className }: { value: number; color?
       aria-valuemax={100}
     >
       <div
-        className="h-full rounded-full bg-nebula shadow-[0_0_10px_rgba(57,212,226,0.45)] transition-all"
+        className={cn(
+          "h-full rounded-full transition-all",
+          tone === "pulse"
+            ? "bg-pulse shadow-[0_0_10px_rgba(255,61,142,0.45)]"
+            : "bg-nebula shadow-[0_0_10px_rgba(57,212,226,0.45)]",
+        )}
         style={{ width: `${clamped}%`, backgroundColor: color }}
       />
     </div>

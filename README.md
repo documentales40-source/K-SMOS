@@ -1,6 +1,6 @@
 # UniHub
 
-App personal de organización universitaria (y, en la próxima fase, financiera). Funciona en el navegador y se puede **instalar como app** en Windows, Mac, Android y iPhone. Tus datos se guardan en la nube (Supabase) y se sincronizan en tiempo real entre tu PC y tu celular.
+App personal de organización universitaria y financiera. Funciona en el navegador y se puede **instalar como app** en Windows, Mac, Android y iPhone. Tus datos se guardan en la nube (Supabase) y se sincronizan en tiempo real entre tu PC y tu celular.
 
 ## Fase 1 (incluida)
 
@@ -11,13 +11,22 @@ App personal de organización universitaria (y, en la próxima fase, financiera)
   - Promedio ponderado del ciclo = Σ(nota de la materia × UV) ÷ Σ UV. Entran las materias del ciclo activo con al menos una actividad calificada; junto al promedio se muestra el total de UV consideradas.
   - En el detalle de cada materia también se ve la nota final si lo pendiente fuera 0.00.
 - **Calendario:** vista mensual y vista agenda (ideal en el celular). Toda actividad con fecha aparece sola en el calendario con el color de su materia. También puedes crear evaluaciones desde el calendario.
-- **Finanzas:** pantalla "Próximamente" (Fase 3).
 
 ## Fase 2 (incluida)
 
 - **Tracker de Tareas:** tareas con materia opcional, descripción, fecha límite, prioridad (Alta, Media, Baja) y avance de 0% a 100% (slider o botones rápidos desde la tarjeta). El estado se calcula solo: 0% = pendiente, 1-99% = en progreso, 100% = completada. Filtros por estado, materia y prioridad.
 - **Banco de Recursos:** sube archivos (PDF, Word, Excel, PowerPoint, imágenes, ZIP; máximo 50 MB) a un bucket privado de Supabase Storage o guarda enlaces. Filtros por materia/General y tipo, búsqueda por título o etiqueta, y botones para abrir, descargar y eliminar (eliminar también borra el archivo de la nube). En modo demo solo se pueden guardar enlaces.
 - **Hoy:** resumen de tareas prioritarias (vencidas, de hoy y de alta prioridad) con su avance.
+
+## Fase 3 (incluida)
+
+- **Finanzas:** montos en USD con 2 decimales exactos (`numeric(10,2)`).
+  - Tarjetas del mes elegido: **Balance disponible** (acumulado de todos los ingresos menos todos los gastos hasta ese mes), **Ingresos del mes** y **Gastos del mes** (con el % del presupuesto total si existe).
+  - Movimientos (ingreso o gasto) con monto, categoría, descripción y fecha (hoy por defecto). Filtros por mes (`YYYY-MM`), tipo y categoría; se pueden editar y eliminar.
+  - Presupuestos mensuales por categoría con barra de consumo: cian (Nebula) por debajo del 80% y rosa (Pulse) desde el 80% o al excederse. Se pueden copiar los del mes anterior.
+  - Gráficas ligeras (HTML/CSS, sin librerías): gastos por categoría y ingresos vs. gastos de los últimos 6 meses.
+  - Metas de ahorro con monto meta, ahorrado, fecha límite opcional y botón **Abonar** (también permite retirar).
+- **Hoy:** tarjeta de resumen financiero del mes (balance disponible y gastos) con enlace a Finanzas.
 
 ## Paso 1 · Crear tu proyecto gratis en Supabase
 
@@ -34,7 +43,7 @@ App personal de organización universitaria (y, en la próxima fase, financiera)
 2. Abre el archivo [`supabase/schema.sql`](supabase/schema.sql) de este repositorio, copia **todo** su contenido y pégalo en el editor.
 3. Pulsa **Run**. Debe decir *Success. No rows returned*.
 
-Esto crea las tablas `academic_cycles`, `subjects`, `evaluations`, `tasks` y `resources`, el bucket privado `resources` para archivos, activa la seguridad por usuario (RLS: cada persona solo ve sus propios datos) y activa la sincronización en tiempo real.
+Esto crea las tablas `academic_cycles`, `subjects`, `evaluations`, `tasks`, `resources`, `transactions`, `budgets` y `savings_goals`, el bucket privado `resources` para archivos, activa la seguridad por usuario (RLS: cada persona solo ve sus propios datos) y activa la sincronización en tiempo real.
 
 ## Paso 3 · Configurar el inicio de sesión
 

@@ -11,6 +11,8 @@ import { NoActiveCycle } from "@/components/academics/no-cycle";
 import { PageLoader } from "@/components/academics/page-loader";
 import { PriorityTasksCard } from "@/components/tasks/priority-tasks-card";
 import { Card, EmptyState, PageHeader, ProgressBar } from "@/components/ui/card";
+import { StatCard } from "@/components/ui/stat-card";
+import { FinanceSummaryCard } from "@/components/finance/finance-summary-card";
 import { cn } from "@/lib/cn";
 import { formatLongDate, parseISODate, relativeDays, daysUntil, toISODate } from "@/lib/dates";
 import { cycleSummary, formatGrade, subjectStats } from "@/lib/grades";
@@ -32,33 +34,6 @@ function countdown(dueDate: string, now: Date) {
   const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;
   return days > 0 ? `${days} d ${hours} h` : `${hours} h ${minutes} min`;
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  detail,
-  tone,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: React.ReactNode;
-  detail?: React.ReactNode;
-  tone: string;
-}) {
-  return (
-    <Card className="flex items-start gap-3">
-      <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", tone)}>
-        <Icon className="size-5" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-muted">{label}</p>
-        <p className="truncate text-2xl font-bold tabular-nums text-fg">{value}</p>
-        {detail && <p className="truncate text-xs text-muted">{detail}</p>}
-      </div>
-    </Card>
-  );
 }
 
 export function DashboardView() {
@@ -95,7 +70,10 @@ export function DashboardView() {
       <>
         {header}
         <NoActiveCycle />
-        <PriorityTasksCard now={now} className="mt-5" />
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <PriorityTasksCard now={now} />
+          <FinanceSummaryCard now={now} />
+        </div>
       </>
     );
   }
@@ -178,6 +156,8 @@ export function DashboardView() {
         </Card>
 
         <PriorityTasksCard now={now} />
+
+        <FinanceSummaryCard now={now} className="lg:col-span-2" />
 
         <Card className="lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">

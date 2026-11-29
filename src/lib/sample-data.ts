@@ -1,5 +1,6 @@
 import { toISODate } from "./dates";
-import type { NewEvaluation, NewSubject, NewTask } from "./types";
+import { currentMonth } from "./finance";
+import type { NewBudget, NewEvaluation, NewSavingsGoal, NewSubject, NewTask, NewTransaction } from "./types";
 import type { ResourceDraft } from "@/components/providers/data-provider";
 
 const inDays = (days: number) => {
@@ -77,4 +78,29 @@ export const SAMPLE_RESOURCES: ResourceDraft[] = [
     subject_id: null,
     tags: ["programación", "referencia"],
   },
+];
+
+/** Movimientos del mes actual (las fechas nunca pasan de hoy ni salen del mes). */
+export const SAMPLE_TRANSACTIONS = (): NewTransaction[] => {
+  const today = new Date();
+  const day = (n: number) => toISODate(new Date(today.getFullYear(), today.getMonth(), Math.min(n, today.getDate())));
+  return [
+    { type: "ingreso", amount: 350, category: "Trabajo / Mesada", description: "Mesada del mes", date: day(1) },
+    { type: "gasto", amount: 42.75, category: "Alimentación", description: "Supermercado", date: day(3) },
+    { type: "gasto", amount: 18, category: "Transporte", description: "Recarga de tarjeta de bus", date: day(5) },
+    { type: "gasto", amount: 25.5, category: "Universidad / Materiales", description: "Copias y cuaderno", date: day(8) },
+    { type: "gasto", amount: 12.99, category: "Ocio", description: "Suscripción de streaming", date: day(10) },
+    { type: "gasto", amount: 21.4, category: "Alimentación", description: "Almuerzos en la U", date: day(12) },
+  ];
+};
+
+export const SAMPLE_BUDGETS = (): NewBudget[] => [
+  { category: "Alimentación", monthly_limit: 80, month: currentMonth() },
+  { category: "Transporte", monthly_limit: 30, month: currentMonth() },
+  { category: "Ocio", monthly_limit: 40, month: currentMonth() },
+];
+
+export const SAMPLE_GOALS: NewSavingsGoal[] = [
+  { title: "Laptop nueva", target_amount: 800, current_amount: 220, deadline: null },
+  { title: "Fondo de emergencia", target_amount: 300, current_amount: 90, deadline: null },
 ];

@@ -2,7 +2,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeFileName } from "../resources";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 
-const TABLES: TableName[] = ["academic_cycles", "subjects", "evaluations", "tasks", "resources"];
+const TABLES: TableName[] = [
+  "academic_cycles",
+  "subjects",
+  "evaluations",
+  "tasks",
+  "resources",
+  "transactions",
+  "budgets",
+  "savings_goals",
+];
 const BUCKET = "resources";
 const SIGNED_URL_SECONDS = 60 * 10;
 
@@ -31,6 +40,19 @@ function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[
       tags: resource.tags ?? [],
     } as TableRows[K];
   }
+  // PostgREST devuelve numeric como texto.
+  if (table === "transactions") {
+    const transaction = row as TableRows["transactions"];
+    return { ...transaction, amount: Number(transaction.amount) } as TableRows[K];
+  }
+  if (table === "budgets") {
+    const budget = row as TableRows["budgets"];
+    return { ...budget, monthly_limit: Number(budget.monthly_limit) } as TableRows[K];
+  }
+  if (table === "savings_goals") {
+    const goal = row as TableRows["savings_goals"];
+    return { ...goal, target_amount: Number(goal.target_amount), current_amount: Number(goal.current_amount) } as TableRows[K];
+  }
   return row;
 }
 
@@ -55,21 +77,29 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
   const knownIds = new Set<string>();
   return {
     async loadAll(): Promise<Snapshot> {
-      const [cycles, subjects, evaluations, tasks, resources] = await Promise.all([
+      const [cycles, subjects, evaluations, tasks, resources, transactions, budgets, savingsGoals] = await Promise.all([
         selectAll(client, "academic_cycles"),
         selectAll(client, "subjects"),
         selectAll(client, "evaluations"),
         selectAll(client, "tasks"),
         selectAll(client, "resources"),
+        selectAll(client, "transactions"),
+        selectAll(client, "budgets"),
+        selectAll(client, "savings_goals"),
       ]);
       knownIds.clear();
-      for (const row of [...cycles, ...subjects, ...evaluations, ...tasks, ...resources]) knownIds.add(row.id);
+      for (const row of [
+        ...cycles, ...subjects, ...evaluations, ...tasks, ...resources, ...transactions, ...budgets, ...savingsGoals,
+      ]) knownIds.add(row.id);
       return {
         cycles,
         subjects: subjects.map((row) => normalize("subjects", row)),
         evaluations: evaluations.map((row) => normalize("evaluations", row)),
         tasks: tasks.map((row) => normalize("tasks", row)),
         resources: resources.map((row) => normalize("resources", row)),
+        transactions: transactions.map((row) => normalize("transactions", row)),
+        budgets: budgets.map((row) => normalize("budgets", row)),
+        savingsGoals: savingsGoals.map((row) => normalize("savings_goals", row)),
       };
     },
 
@@ -93,6 +123,12 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
     async setActiveCycle(id) {
       const { error } = await client.rpc("set_active_cycle", { target: id });
       if (error) throw error;
+    },
+
+    async addToGoal(id, delta) {
+      const { data, error } = await client.rpc("add_to_savings_goal", { goal: id, delta });
+      if (error) throw error;
+      return normalize("savings_goals", data as TableRows["savings_goals"]);
     },
 
     async uploadFile(file) {

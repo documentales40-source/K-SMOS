@@ -1,5 +1,5 @@
 -- =========================================================
--- UniHub · Esquema de base de datos para Supabase (Fases 1 y 2)
+-- UniHub · Esquema de base de datos para Supabase (Fases 1, 2 y 3)
 -- Copia todo este archivo en Supabase > SQL Editor > Run.
 -- Se puede ejecutar varias veces sin romper nada.
 -- =========================================================
@@ -261,12 +261,101 @@ create policy "resources_files_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text);
 
+-- =========================================================
+-- Fase 3 · Finanzas personales (montos exactos en USD con numeric(10,2))
+-- =========================================================
+
+-- ---------- Movimientos (ingresos y gastos) ----------
+create table if not exists public.transactions (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  type         text not null check (type in ('ingreso', 'gasto')),
+  amount       numeric(10,2) not null check (amount > 0),
+  category     text not null check (char_length(category) between 1 and 60),
+  description  text check (description is null or char_length(description) <= 300),
+  date         date not null default current_date,
+  created_at   timestamptz not null default now()
+);
+create index if not exists transactions_user_date_idx on public.transactions (user_id, date);
+
+-- ---------- Presupuestos mensuales por categoría ----------
+create table if not exists public.budgets (
+  id             uuid primary key default gen_random_uuid(),
+  user_id        uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  category       text not null check (char_length(category) between 1 and 60),
+  monthly_limit  numeric(10,2) not null check (monthly_limit > 0),
+  month          text not null check (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+  created_at     timestamptz not null default now(),
+  constraint budgets_unique_category_month unique (user_id, category, month)
+);
+
+-- ---------- Metas de ahorro ----------
+create table if not exists public.savings_goals (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  title           text not null check (char_length(title) between 1 and 120),
+  target_amount   numeric(10,2) not null check (target_amount > 0),
+  current_amount  numeric(10,2) not null default 0 check (current_amount >= 0),
+  deadline        date,
+  created_at      timestamptz not null default now()
+);
+create index if not exists savings_goals_user_idx on public.savings_goals (user_id);
+
+revoke all on public.transactions, public.budgets, public.savings_goals from anon;
+grant select, insert, update, delete on public.transactions, public.budgets, public.savings_goals to authenticated;
+
+alter table public.transactions  enable row level security;
+alter table public.budgets       enable row level security;
+alter table public.savings_goals enable row level security;
+
+drop policy if exists "transactions_own" on public.transactions;
+create policy "transactions_own" on public.transactions
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+drop policy if exists "budgets_own" on public.budgets;
+create policy "budgets_own" on public.budgets
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+drop policy if exists "savings_goals_own" on public.savings_goals;
+create policy "savings_goals_own" on public.savings_goals
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- Abono atómico: dos dispositivos abonando a la vez no se pisan. Corre con los permisos (y RLS) del usuario.
+create or replace function public.add_to_savings_goal(goal uuid, delta numeric)
+returns public.savings_goals
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  result public.savings_goals;
+begin
+  update public.savings_goals
+     set current_amount = current_amount + round(delta, 2)
+   where id = goal and user_id = auth.uid()
+  returning * into result;
+  if result.id is null then
+    raise exception 'La meta ya no existe.';
+  end if;
+  return result;
+end;
+$$;
+
+revoke all on function public.add_to_savings_goal(uuid, numeric) from public, anon;
+grant execute on function public.add_to_savings_goal(uuid, numeric) to authenticated;
+
 -- ---------- Tiempo real (sincronización PC <-> celular) ----------
 do $$
 declare
   t text;
 begin
-  foreach t in array array['academic_cycles', 'subjects', 'evaluations', 'tasks', 'resources'] loop
+  foreach t in array array['academic_cycles', 'subjects', 'evaluations', 'tasks', 'resources', 'transactions', 'budgets', 'savings_goals'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
