@@ -46,7 +46,8 @@ export function BudgetsCard({ month }: { month: string }) {
 
   const usage = budgetUsage(budgets, transactions, month);
   const previous = shiftMonth(month, -1);
-  const previousCount = budgets.filter((b) => b.month === previous).length;
+  const currentCategories = new Set(usage.map((u) => u.budget.category));
+  const copyable = budgets.filter((b) => b.month === previous && !currentCategories.has(b.category)).length;
   const alerts = usage.filter((u) => u.alert).length;
 
   const copy = async () => {
@@ -84,7 +85,7 @@ export function BudgetsCard({ month }: { month: string }) {
       {usage.length === 0 ? (
         <div className="rounded-xl border border-dashed border-nebula/20 px-4 py-5 text-center text-sm text-muted">
           <p>Aún no hay presupuestos para este mes.</p>
-          {previousCount > 0 && (
+          {copyable > 0 && (
             <Button size="sm" variant="ghost" className="mt-2 text-nebula" onClick={() => void copy()} loading={copying}>
               <Copy className="size-4" /> Copiar los de <span className="capitalize">{formatMonth(previous)}</span>
             </Button>
@@ -123,6 +124,15 @@ export function BudgetsCard({ month }: { month: string }) {
             );
           })}
         </ul>
+      )}
+      {usage.length > 0 && copyable > 0 && (
+        <div className="mt-3 border-t border-nebula/10 pt-2">
+          <Button size="sm" variant="ghost" className="-ml-2 text-nebula" onClick={() => void copy()} loading={copying}>
+            <Copy className="size-4" /> Copiar {copyable} {copyable === 1 ? "faltante" : "faltantes"} de{" "}
+            <span className="capitalize">{formatMonth(previous)}</span>
+          </Button>
+          {copyError && <p className="mt-1 text-xs text-red-300">{copyError}</p>}
+        </div>
       )}
       <BudgetForm open={formOpen} onClose={() => setFormOpen(false)} month={month} budget={editing} />
       <ConfirmDialog
