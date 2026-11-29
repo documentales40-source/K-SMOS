@@ -6,8 +6,22 @@ import { getSupabase } from "@/lib/supabase";
 import { createDemoRepository } from "@/lib/data/demo-repository";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
 import { friendlyError, type Repository, type Snapshot } from "@/lib/data/repository";
-import { SAMPLE_CYCLE_NAME, SAMPLE_SUBJECTS } from "@/lib/sample-data";
-import type { AcademicCycle, Evaluation, NewEvaluation, NewSubject, Subject } from "@/lib/types";
+import { SAMPLE_CYCLE_NAME, SAMPLE_RESOURCES, SAMPLE_SUBJECTS } from "@/lib/sample-data";
+import type {
+  AcademicCycle,
+  Evaluation,
+  NewEvaluation,
+  NewResource,
+  NewSubject,
+  NewTask,
+  Resource,
+  Subject,
+  Task,
+} from "@/lib/types";
+
+/** Datos de un recurso nuevo; los del archivo (ruta, nombre, tamaño, tipo) se completan al subirlo. */
+export type ResourceDraft = Pick<NewResource, "subject_id" | "title" | "type" | "file_url" | "tags">;
+export type ResourcePatch = Partial<Pick<NewResource, "subject_id" | "title" | "file_url" | "tags">>;
 
 interface DataContextValue extends Snapshot {
   loading: boolean;
@@ -27,12 +41,23 @@ interface DataContextValue extends Snapshot {
   createEvaluation(values: NewEvaluation): Promise<Evaluation>;
   updateEvaluation(id: string, values: Partial<NewEvaluation>): Promise<void>;
   deleteEvaluation(id: string): Promise<void>;
+  createTask(values: NewTask): Promise<Task>;
+  updateTask(id: string, values: Partial<NewTask>): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+  createResource(values: ResourceDraft, file?: File): Promise<Resource>;
+  updateResource(id: string, values: ResourcePatch): Promise<void>;
+  deleteResource(resource: Resource): Promise<void>;
+  /** URL temporal del archivo; con download = true el navegador lo descarga con su nombre original. */
+  resourceFileUrl(resource: Resource, download?: boolean): Promise<string>;
   loadSampleData(): Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
 
-const EMPTY: Snapshot = { cycles: [], subjects: [], evaluations: [] };
+const EMPTY: Snapshot = { cycles: [], subjects: [], evaluations: [], tasks: [], resources: [] };
+
+const detachSubjects = <T extends { subject_id: string | null }>(rows: T[], subjectIds: Set<string>): T[] =>
+  rows.map((row) => (row.subject_id && subjectIds.has(row.subject_id) ? { ...row, subject_id: null } : row));
 
 const byDateThenCreated = (a: Evaluation, b: Evaluation) =>
   (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.created_at.localeCompare(b.created_at);
@@ -135,6 +160,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         cycles: s.cycles.filter((c) => c.id !== id),
         subjects: s.subjects.filter((sub) => !subjectIds.has(sub.id)),
         evaluations: s.evaluations.filter((e) => !subjectIds.has(e.subject_id)),
+        tasks: detachSubjects(s.tasks, subjectIds),
+        resources: detachSubjects(s.resources, subjectIds),
       };
     });
   }, [run]);
@@ -156,6 +183,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ...s,
       subjects: s.subjects.filter((sub) => sub.id !== id),
       evaluations: s.evaluations.filter((e) => e.subject_id !== id),
+      tasks: detachSubjects(s.tasks, new Set([id])),
+      resources: detachSubjects(s.resources, new Set([id])),
     }));
   }, [run]);
 
@@ -175,15 +204,80 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setSnapshot((s) => ({ ...s, evaluations: s.evaluations.filter((e) => e.id !== id) }));
   }, [run]);
 
+  const createTask = useCallback(async (values: NewTask) => {
+    const task = await run((repo) => repo.insert("tasks", values));
+    setSnapshot((s) => ({ ...s, tasks: [...s.tasks, task] }));
+    return task;
+  }, [run]);
+
+  const updateTask = useCallback(async (id: string, values: Partial<NewTask>) => {
+    const task = await run((repo) => repo.update("tasks", id, values));
+    setSnapshot((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? task : t)) }));
+  }, [run]);
+
+  const deleteTask = useCallback(async (id: string) => {
+    await run((repo) => repo.remove("tasks", id));
+    setSnapshot((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }));
+  }, [run]);
+
+  const createResource = useCallback(async (values: ResourceDraft, file?: File) => {
+    const resource = await run(async (repo) => {
+      if (!file) return repo.insert("resources", { ...values, type: "enlace" });
+      const path = await repo.uploadFile(file);
+      try {
+        return await repo.insert("resources", {
+          ...values,
+          type: "archivo",
+          file_url: null,
+          storage_path: path,
+          file_name: file.name,
+          file_size: file.size,
+          mime_type: file.type || null,
+        });
+      } catch (err) {
+        // Sin registro el archivo quedaría huérfano en Storage.
+        await repo.removeFile(path).catch(() => undefined);
+        throw err;
+      }
+    });
+    setSnapshot((s) => ({ ...s, resources: [...s.resources, resource] }));
+    return resource;
+  }, [run]);
+
+  const updateResource = useCallback(async (id: string, values: ResourcePatch) => {
+    const resource = await run((repo) => repo.update("resources", id, values));
+    setSnapshot((s) => ({ ...s, resources: s.resources.map((r) => (r.id === id ? resource : r)) }));
+  }, [run]);
+
+  const deleteResource = useCallback(async (resource: Resource) => {
+    await run(async (repo) => {
+      await repo.remove("resources", resource.id);
+      if (resource.storage_path) await repo.removeFile(resource.storage_path);
+    });
+    setSnapshot((s) => ({ ...s, resources: s.resources.filter((r) => r.id !== resource.id) }));
+  }, [run]);
+
+  const resourceFileUrl = useCallback(async (resource: Resource, download = false) => {
+    if (!resource.storage_path) return resource.file_url ?? "";
+    const path = resource.storage_path;
+    return run((repo) => repo.fileUrl(path, download ? resource.file_name ?? undefined : undefined));
+  }, [run]);
+
   const loadSampleData = useCallback(async () => {
     const cycle = await createCycle(SAMPLE_CYCLE_NAME, true);
-    for (const { evaluations, ...subjectValues } of SAMPLE_SUBJECTS) {
+    for (const { evaluations, tasks, ...subjectValues } of SAMPLE_SUBJECTS) {
       const subject = await createSubject({ ...subjectValues, cycle_id: cycle.id });
       for (const evaluation of evaluations) {
         await createEvaluation({ ...evaluation, subject_id: subject.id });
       }
+      for (const task of tasks) {
+        await createTask({ ...task, subject_id: subject.id });
+      }
     }
-  }, [createCycle, createSubject, createEvaluation]);
+    for (const resource of SAMPLE_RESOURCES) {
+      await createResource(resource);
+    }
+  }, [createCycle, createSubject, createEvaluation, createTask, createResource]);
 
   const value = useMemo<DataContextValue>(() => {
     const activeCycle = snapshot.cycles.find((c) => c.is_active) ?? null;
@@ -215,10 +309,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       createEvaluation,
       updateEvaluation,
       deleteEvaluation,
+      createTask,
+      updateTask,
+      deleteTask,
+      createResource,
+      updateResource,
+      deleteResource,
+      resourceFileUrl,
       loadSampleData,
     };
   }, [snapshot, loading, error, refresh, createCycle, renameCycle, deleteCycle, setActiveCycle,
     createSubject, updateSubject, deleteSubject, createEvaluation, updateEvaluation, deleteEvaluation,
+    createTask, updateTask, deleteTask, createResource, updateResource, deleteResource, resourceFileUrl,
     loadSampleData]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

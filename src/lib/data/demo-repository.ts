@@ -1,15 +1,18 @@
+import { statusForProgress } from "@/lib/tasks";
 import type { Subject } from "@/lib/types";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 
 const STORAGE_KEY = "unihub-demo-data-v1";
 export const DEMO_USER_ID = "demo-user";
 
-const empty = (): Snapshot => ({ cycles: [], subjects: [], evaluations: [] });
+const empty = (): Snapshot => ({ cycles: [], subjects: [], evaluations: [], tasks: [], resources: [] });
 
 const KEY_BY_TABLE = {
   academic_cycles: "cycles",
   subjects: "subjects",
   evaluations: "evaluations",
+  tasks: "tasks",
+  resources: "resources",
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 // Datos demo guardados antes usaban "credits" (decimal opcional).
@@ -33,6 +36,27 @@ function read(): Snapshot {
 
 function write(snapshot: Snapshot) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+}
+
+const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
+  academic_cycles: { is_active: false },
+  tasks: { subject_id: null, description: null, due_date: null, priority: "media", progress: 0 },
+  resources: { subject_id: null, file_url: null, storage_path: null, file_name: null, file_size: null, mime_type: null, tags: [] },
+};
+
+/** Igual que el trigger de Supabase: el estado de la tarea sigue al avance. */
+function withDerived<K extends TableName>(table: K, row: TableRows[K]): TableRows[K] {
+  if (table !== "tasks") return row;
+  const task = row as TableRows["tasks"];
+  return { ...task, status: statusForProgress(task.progress) } as TableRows[K];
+}
+
+/** Al borrar materias, sus tareas y recursos quedan como "General" (on delete set null). */
+function detachSubjects(snapshot: Snapshot, subjectIds: Set<string>) {
+  const detach = <T extends { subject_id: string | null }>(row: T): T =>
+    row.subject_id && subjectIds.has(row.subject_id) ? { ...row, subject_id: null } : row;
+  snapshot.tasks = snapshot.tasks.map(detach);
+  snapshot.resources = snapshot.resources.map(detach);
 }
 
 function newId() {
@@ -64,15 +88,13 @@ export function createDemoRepository(): Repository {
 
     async insert(table, values) {
       const snapshot = read();
-      const defaults: Record<string, unknown> =
-        table === "academic_cycles" ? { is_active: false } : {};
-      const row = {
-        ...defaults,
+      const row = withDerived(table, {
+        ...DEFAULTS[table],
         ...values,
         id: newId(),
         user_id: DEMO_USER_ID,
         created_at: new Date().toISOString(),
-      } as unknown as TableRows[typeof table];
+      } as unknown as TableRows[typeof table]);
       if (table === "evaluations") {
         const evaluation = row as TableRows["evaluations"];
         assertWeights(snapshot, evaluation.subject_id, evaluation.weight);
@@ -87,7 +109,7 @@ export function createDemoRepository(): Repository {
       const list = rows(snapshot, table);
       const index = list.findIndex((row) => row.id === id);
       if (index === -1) throw new Error("El registro ya no existe.");
-      const updated = { ...list[index], ...patch } as TableRows[typeof table];
+      const updated = withDerived(table, { ...list[index], ...patch } as TableRows[typeof table]);
       if (table === "evaluations") {
         const evaluation = updated as TableRows["evaluations"];
         assertWeights(snapshot, evaluation.subject_id, evaluation.weight, id);
@@ -104,11 +126,14 @@ export function createDemoRepository(): Repository {
         snapshot.cycles = snapshot.cycles.filter((c) => c.id !== id);
         snapshot.subjects = snapshot.subjects.filter((s) => !subjectIds.has(s.id));
         snapshot.evaluations = snapshot.evaluations.filter((e) => !subjectIds.has(e.subject_id));
+        detachSubjects(snapshot, subjectIds);
       } else if (table === "subjects") {
         snapshot.subjects = snapshot.subjects.filter((s) => s.id !== id);
         snapshot.evaluations = snapshot.evaluations.filter((e) => e.subject_id !== id);
+        detachSubjects(snapshot, new Set([id]));
       } else {
-        snapshot.evaluations = snapshot.evaluations.filter((e) => e.id !== id);
+        const key = KEY_BY_TABLE[table];
+        (snapshot[key] as { id: string }[]) = (snapshot[key] as { id: string }[]).filter((row) => row.id !== id);
       }
       write(snapshot);
     },
@@ -118,6 +143,16 @@ export function createDemoRepository(): Repository {
       snapshot.cycles = snapshot.cycles.map((c) => ({ ...c, is_active: c.id === id }));
       write(snapshot);
     },
+
+    async uploadFile() {
+      throw new Error("En modo demo solo puedes guardar enlaces. Inicia sesión con tu cuenta para subir archivos.");
+    },
+
+    async fileUrl() {
+      throw new Error("Los archivos solo están disponibles con tu cuenta.");
+    },
+
+    async removeFile() {},
 
     subscribe(onChange) {
       const handler = (event: StorageEvent) => {

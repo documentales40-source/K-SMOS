@@ -1,6 +1,6 @@
 # UniHub
 
-App personal de organización universitaria (y, en próximas fases, financiera). Funciona en el navegador y se puede **instalar como app** en Windows, Mac, Android y iPhone. Tus datos se guardan en la nube (Supabase) y se sincronizan en tiempo real entre tu PC y tu celular.
+App personal de organización universitaria (y, en la próxima fase, financiera). Funciona en el navegador y se puede **instalar como app** en Windows, Mac, Android y iPhone. Tus datos se guardan en la nube (Supabase) y se sincronizan en tiempo real entre tu PC y tu celular.
 
 ## Fase 1 (incluida)
 
@@ -11,7 +11,13 @@ App personal de organización universitaria (y, en próximas fases, financiera).
   - Promedio ponderado del ciclo = Σ(nota de la materia × UV) ÷ Σ UV. Entran las materias del ciclo activo con al menos una actividad calificada; junto al promedio se muestra el total de UV consideradas.
   - En el detalle de cada materia también se ve la nota final si lo pendiente fuera 0.00.
 - **Calendario:** vista mensual y vista agenda (ideal en el celular). Toda actividad con fecha aparece sola en el calendario con el color de su materia. También puedes crear evaluaciones desde el calendario.
-- **Tareas, Recursos y Finanzas:** pantallas "Próximamente" (Fases 2 y 3).
+- **Finanzas:** pantalla "Próximamente" (Fase 3).
+
+## Fase 2 (incluida)
+
+- **Tracker de Tareas:** tareas con materia opcional, descripción, fecha límite, prioridad (Alta, Media, Baja) y avance de 0% a 100% (slider o botones rápidos desde la tarjeta). El estado se calcula solo: 0% = pendiente, 1-99% = en progreso, 100% = completada. Filtros por estado, materia y prioridad.
+- **Banco de Recursos:** sube archivos (PDF, Word, Excel, PowerPoint, imágenes, ZIP; máximo 50 MB) a un bucket privado de Supabase Storage o guarda enlaces. Filtros por materia/General y tipo, búsqueda por título o etiqueta, y botones para abrir, descargar y eliminar (eliminar también borra el archivo de la nube). En modo demo solo se pueden guardar enlaces.
+- **Hoy:** resumen de tareas prioritarias (vencidas, de hoy y de alta prioridad) con su avance.
 
 ## Paso 1 · Crear tu proyecto gratis en Supabase
 
@@ -28,7 +34,7 @@ App personal de organización universitaria (y, en próximas fases, financiera).
 2. Abre el archivo [`supabase/schema.sql`](supabase/schema.sql) de este repositorio, copia **todo** su contenido y pégalo en el editor.
 3. Pulsa **Run**. Debe decir *Success. No rows returned*.
 
-Esto crea las tablas `academic_cycles`, `subjects` y `evaluations`, activa la seguridad por usuario (RLS: cada persona solo ve sus propios datos) y activa la sincronización en tiempo real.
+Esto crea las tablas `academic_cycles`, `subjects`, `evaluations`, `tasks` y `resources`, el bucket privado `resources` para archivos, activa la seguridad por usuario (RLS: cada persona solo ve sus propios datos) y activa la sincronización en tiempo real.
 
 ## Paso 3 · Configurar el inicio de sesión
 
@@ -86,11 +92,13 @@ Instalar como app:
 ## Estructura
 
 ```
-src/app/                 Pantallas (login, Hoy, Materias, Calendario, placeholders)
+src/app/                 Pantallas (login, Hoy, Materias, Calendario, Tareas, Recursos, Finanzas)
 src/components/          Interfaz (navegación, formularios, vistas)
 src/lib/grades.ts        Cálculo de promedios
+src/lib/tasks.ts         Estado, urgencia y orden de tareas
+src/lib/resources.ts     Tipos de archivo, búsqueda y etiquetas
 src/lib/data/            Guardado en Supabase o en modo demo (navegador)
-supabase/schema.sql      Tablas, seguridad RLS y tiempo real
+supabase/schema.sql      Tablas, Storage, seguridad RLS y tiempo real
 public/manifest.json     Configuración de la app instalable (PWA)
 public/sw.js             Service worker (abrir sin conexión)
 ```

@@ -1,5 +1,5 @@
 -- =========================================================
--- UniHub · Fase 1 · Esquema de base de datos para Supabase
+-- UniHub · Esquema de base de datos para Supabase (Fases 1 y 2)
 -- Copia todo este archivo en Supabase > SQL Editor > Run.
 -- Se puede ejecutar varias veces sin romper nada.
 -- =========================================================
@@ -146,12 +146,127 @@ $$;
 
 grant execute on function public.set_active_cycle(uuid) to authenticated;
 
+-- =========================================================
+-- Fase 2 · Tareas y Banco de Recursos
+-- =========================================================
+
+-- ---------- Tareas ----------
+create table if not exists public.tasks (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  subject_id   uuid references public.subjects (id) on delete set null,
+  title        text not null check (char_length(title) between 1 and 200),
+  description  text check (description is null or char_length(description) <= 2000),
+  due_date     date,
+  priority     text not null default 'media' check (priority in ('alta', 'media', 'baja')),
+  progress     smallint not null default 0 check (progress between 0 and 100),
+  status       text not null default 'pendiente' check (status in ('pendiente', 'en_progreso', 'completada')),
+  created_at   timestamptz not null default now()
+);
+create index if not exists tasks_user_idx on public.tasks (user_id);
+create index if not exists tasks_subject_idx on public.tasks (subject_id);
+
+-- El estado siempre sigue al avance: 0% pendiente, 1-99% en progreso, 100% completada.
+create or replace function public.sync_task_status()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.status := case
+    when new.progress >= 100 then 'completada'
+    when new.progress > 0 then 'en_progreso'
+    else 'pendiente'
+  end;
+  return new;
+end;
+$$;
+
+drop trigger if exists tasks_sync_status on public.tasks;
+create trigger tasks_sync_status
+  before insert or update of progress, status on public.tasks
+  for each row execute function public.sync_task_status();
+
+-- ---------- Recursos ----------
+create table if not exists public.resources (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  subject_id    uuid references public.subjects (id) on delete set null,
+  title         text not null check (char_length(title) between 1 and 200),
+  type          text not null check (type in ('archivo', 'enlace')),
+  file_url      text check (file_url is null or file_url ~* '^https?://'),
+  storage_path  text,
+  file_name     text,
+  file_size     bigint check (file_size is null or file_size >= 0),
+  mime_type     text,
+  tags          text[] not null default '{}',
+  created_at    timestamptz not null default now(),
+  constraint resources_type_source check (
+    (type = 'enlace' and file_url is not null and storage_path is null)
+    or (type = 'archivo' and storage_path is not null)
+  )
+);
+create index if not exists resources_user_idx on public.resources (user_id);
+create index if not exists resources_subject_idx on public.resources (subject_id);
+
+revoke all on public.tasks, public.resources from anon;
+grant select, insert, update, delete on public.tasks, public.resources to authenticated;
+
+alter table public.tasks     enable row level security;
+alter table public.resources enable row level security;
+
+drop policy if exists "tasks_own" on public.tasks;
+create policy "tasks_own" on public.tasks
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and (subject_id is null or exists (select 1 from public.subjects s where s.id = subject_id and s.user_id = auth.uid()))
+  );
+
+drop policy if exists "resources_own" on public.resources;
+create policy "resources_own" on public.resources
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and (subject_id is null or exists (select 1 from public.subjects s where s.id = subject_id and s.user_id = auth.uid()))
+    -- Los archivos solo pueden apuntar a la carpeta propia: "<user_id>/...".
+    and (storage_path is null or split_part(storage_path, '/', 1) = auth.uid()::text)
+  );
+
+-- ---------- Storage: bucket privado "resources" ----------
+-- Cada archivo se guarda en "<user_id>/<nombre>"; solo su dueño puede verlo, subirlo o borrarlo.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('resources', 'resources', false, 52428800)
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
+
+drop policy if exists "resources_files_select" on storage.objects;
+create policy "resources_files_select" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "resources_files_insert" on storage.objects;
+create policy "resources_files_insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "resources_files_update" on storage.objects;
+create policy "resources_files_update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "resources_files_delete" on storage.objects;
+create policy "resources_files_delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text);
+
 -- ---------- Tiempo real (sincronización PC <-> celular) ----------
 do $$
 declare
   t text;
 begin
-  foreach t in array array['academic_cycles', 'subjects', 'evaluations'] loop
+  foreach t in array array['academic_cycles', 'subjects', 'evaluations', 'tasks', 'resources'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

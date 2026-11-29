@@ -1,5 +1,6 @@
 import { toISODate } from "./dates";
-import type { NewEvaluation, NewSubject } from "./types";
+import type { NewEvaluation, NewSubject, NewTask } from "./types";
+import type { ResourceDraft } from "@/components/providers/data-provider";
 
 const inDays = (days: number) => {
   const date = new Date();
@@ -11,6 +12,7 @@ export const SAMPLE_CYCLE_NAME = "Ciclo de ejemplo";
 
 export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
   evaluations: Omit<NewEvaluation, "subject_id">[];
+  tasks: Omit<NewTask, "subject_id">[];
 })[] = [
   {
     name: "Cálculo I",
@@ -22,6 +24,10 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
       { name: "Laboratorio 1", weight: 10, grade: 9.2, due_date: inDays(-12) },
       { name: "Parcial 2", weight: 25, grade: null, due_date: inDays(3) },
       { name: "Examen final", weight: 40, grade: null, due_date: inDays(25) },
+    ],
+    tasks: [
+      { title: "Guía de ejercicios de derivadas", description: "Ejercicios 1 al 20 del capítulo 3.", due_date: inDays(0), priority: "alta", progress: 50 },
+      { title: "Repasar límites para el parcial", description: null, due_date: inDays(2), priority: "media", progress: 0 },
     ],
   },
   {
@@ -35,6 +41,10 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
       { name: "Proyecto", weight: 30, grade: null, due_date: inDays(9) },
       { name: "Parcial 2", weight: 25, grade: null, due_date: inDays(16) },
     ],
+    tasks: [
+      { title: "Avance del proyecto: diseño de clases", description: "Diagrama UML y repositorio inicial.", due_date: inDays(6), priority: "alta", progress: 25 },
+      { title: "Configurar entorno de desarrollo", description: null, due_date: inDays(-3), priority: "baja", progress: 100 },
+    ],
   },
   {
     name: "Psicología Social",
@@ -46,5 +56,25 @@ export const SAMPLE_SUBJECTS: (Omit<NewSubject, "cycle_id"> & {
       { name: "Exposición", weight: 30, grade: null, due_date: inDays(1) },
       { name: "Parcial", weight: 50, grade: null, due_date: inDays(20) },
     ],
+    tasks: [
+      { title: "Preparar diapositivas de la exposición", description: null, due_date: inDays(-1), priority: "media", progress: 75 },
+    ],
+  },
+];
+
+export const SAMPLE_RESOURCES: ResourceDraft[] = [
+  {
+    title: "Khan Academy: Cálculo diferencial",
+    type: "enlace",
+    file_url: "https://es.khanacademy.org/math/differential-calculus",
+    subject_id: null,
+    tags: ["videos", "repaso"],
+  },
+  {
+    title: "Documentación oficial de Python",
+    type: "enlace",
+    file_url: "https://docs.python.org/es/3/",
+    subject_id: null,
+    tags: ["programación", "referencia"],
   },
 ];
