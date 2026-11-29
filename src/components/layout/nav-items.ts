@@ -12,8 +12,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Hoy", shortLabel: "Hoy", icon: Home },
   { href: "/materias", label: "Materias y Notas", shortLabel: "Materias", icon: BookOpen },
   { href: "/calendario", label: "Calendario", shortLabel: "Calendario", icon: CalendarDays },
-  { href: "/tareas", label: "Tracker de Tareas", shortLabel: "Tareas", icon: CheckSquare, soon: "Fase 2" },
-  { href: "/recursos", label: "Banco de Recursos", shortLabel: "Recursos", icon: FolderOpen, soon: "Fase 2" },
+  { href: "/tareas", label: "Tracker de Tareas", shortLabel: "Tareas", icon: CheckSquare },
+  { href: "/recursos", label: "Banco de Recursos", shortLabel: "Recursos", icon: FolderOpen },
   { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet, soon: "Fase 3" },
 ];
 

@@ -32,3 +32,45 @@ export interface Evaluation {
 export type NewCycle = Pick<AcademicCycle, "name">;
 export type NewSubject = Pick<Subject, "cycle_id" | "name" | "code" | "color" | "uv">;
 export type NewEvaluation = Pick<Evaluation, "subject_id" | "name" | "weight" | "grade" | "due_date">;
+
+export type TaskPriority = "alta" | "media" | "baja";
+export type TaskStatus = "pendiente" | "en_progreso" | "completada";
+
+export interface Task {
+  id: string;
+  user_id: string;
+  subject_id: string | null;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  priority: TaskPriority;
+  /** Avance entero de 0 a 100. El estado se deriva de este valor. */
+  progress: number;
+  status: TaskStatus;
+  created_at: string;
+}
+
+export type ResourceType = "archivo" | "enlace";
+
+export interface Resource {
+  id: string;
+  user_id: string;
+  subject_id: string | null;
+  title: string;
+  type: ResourceType;
+  /** Enlace externo (solo type = "enlace"). */
+  file_url: string | null;
+  /** Ruta en el bucket "resources" de Supabase Storage (solo type = "archivo"). */
+  storage_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  mime_type: string | null;
+  tags: string[];
+  created_at: string;
+}
+
+export type NewTask = Pick<Task, "subject_id" | "title" | "description" | "due_date" | "priority" | "progress">;
+export type NewResource = Pick<
+  Resource,
+  "subject_id" | "title" | "type" | "file_url" | "storage_path" | "file_name" | "file_size" | "mime_type" | "tags"
+>;

@@ -1,7 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { safeFileName } from "../resources";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 
-const TABLES: TableName[] = ["academic_cycles", "subjects", "evaluations"];
+const TABLES: TableName[] = ["academic_cycles", "subjects", "evaluations", "tasks", "resources"];
+const BUCKET = "resources";
+const SIGNED_URL_SECONDS = 60 * 10;
 
 function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[K] {
   if (table === "subjects") {
@@ -14,6 +17,18 @@ function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[
       ...evaluation,
       weight: Number(evaluation.weight),
       grade: evaluation.grade === null ? null : Number(evaluation.grade),
+    } as TableRows[K];
+  }
+  if (table === "tasks") {
+    const task = row as TableRows["tasks"];
+    return { ...task, progress: Number(task.progress) } as TableRows[K];
+  }
+  if (table === "resources") {
+    const resource = row as TableRows["resources"];
+    return {
+      ...resource,
+      file_size: resource.file_size === null ? null : Number(resource.file_size),
+      tags: resource.tags ?? [],
     } as TableRows[K];
   }
   return row;
@@ -40,17 +55,21 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
   const knownIds = new Set<string>();
   return {
     async loadAll(): Promise<Snapshot> {
-      const [cycles, subjects, evaluations] = await Promise.all([
+      const [cycles, subjects, evaluations, tasks, resources] = await Promise.all([
         selectAll(client, "academic_cycles"),
         selectAll(client, "subjects"),
         selectAll(client, "evaluations"),
+        selectAll(client, "tasks"),
+        selectAll(client, "resources"),
       ]);
       knownIds.clear();
-      for (const row of [...cycles, ...subjects, ...evaluations]) knownIds.add(row.id);
+      for (const row of [...cycles, ...subjects, ...evaluations, ...tasks, ...resources]) knownIds.add(row.id);
       return {
         cycles,
         subjects: subjects.map((row) => normalize("subjects", row)),
         evaluations: evaluations.map((row) => normalize("evaluations", row)),
+        tasks: tasks.map((row) => normalize("tasks", row)),
+        resources: resources.map((row) => normalize("resources", row)),
       };
     },
 
@@ -73,6 +92,29 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
 
     async setActiveCycle(id) {
       const { error } = await client.rpc("set_active_cycle", { target: id });
+      if (error) throw error;
+    },
+
+    async uploadFile(file) {
+      const path = `${userId}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
+      const { error } = await client.storage.from(BUCKET).upload(path, file, {
+        contentType: file.type || undefined,
+        upsert: false,
+      });
+      if (error) throw error;
+      return path;
+    },
+
+    async fileUrl(path, downloadName) {
+      const { data, error } = await client.storage
+        .from(BUCKET)
+        .createSignedUrl(path, SIGNED_URL_SECONDS, downloadName ? { download: downloadName } : undefined);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+
+    async removeFile(path) {
+      const { error } = await client.storage.from(BUCKET).remove([path]);
       if (error) throw error;
     },
 

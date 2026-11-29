@@ -9,6 +9,7 @@ import { EvaluationItem } from "@/components/academics/evaluation-item";
 import { GradeBadge } from "@/components/academics/grade-badge";
 import { NoActiveCycle } from "@/components/academics/no-cycle";
 import { PageLoader } from "@/components/academics/page-loader";
+import { PriorityTasksCard } from "@/components/tasks/priority-tasks-card";
 import { Card, EmptyState, PageHeader, ProgressBar } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatLongDate, parseISODate, relativeDays, daysUntil, toISODate } from "@/lib/dates";
@@ -94,6 +95,7 @@ export function DashboardView() {
       <>
         {header}
         <NoActiveCycle />
+        <PriorityTasksCard now={now} className="mt-5" />
       </>
     );
   }
@@ -175,7 +177,9 @@ export function DashboardView() {
           )}
         </Card>
 
-        <Card>
+        <PriorityTasksCard now={now} />
+
+        <Card className="lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-semibold text-fg">Progreso por materia</h2>
             <Link href="/materias" className="inline-flex items-center text-sm font-medium text-nebula">
