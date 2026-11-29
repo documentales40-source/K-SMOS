@@ -342,10 +342,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     for (const resource of SAMPLE_RESOURCES) {
       await createResource(resource);
     }
-    for (const transaction of SAMPLE_TRANSACTIONS()) await insertRow("transactions", transaction);
-    for (const budget of SAMPLE_BUDGETS()) await insertRow("budgets", budget).catch(() => undefined);
-    for (const goal of SAMPLE_GOALS) await insertRow("savings_goals", goal);
-  }, [createCycle, createSubject, createEvaluation, createTask, createResource, insertRow]);
+    // Los movimientos de ejemplo alterarían un balance real: solo se agregan si Finanzas está vacío.
+    if (snapshot.transactions.length === 0 && snapshot.budgets.length === 0 && snapshot.savingsGoals.length === 0) {
+      for (const transaction of SAMPLE_TRANSACTIONS()) await insertRow("transactions", transaction);
+      for (const budget of SAMPLE_BUDGETS()) await insertRow("budgets", budget);
+      for (const goal of SAMPLE_GOALS) await insertRow("savings_goals", goal);
+    }
+  }, [createCycle, createSubject, createEvaluation, createTask, createResource, insertRow,
+    snapshot.transactions.length, snapshot.budgets.length, snapshot.savingsGoals.length]);
 
   const value = useMemo<DataContextValue>(() => {
     const activeCycle = snapshot.cycles.find((c) => c.is_active) ?? null;
