@@ -3,9 +3,8 @@ import { statusForProgress } from "@/lib/tasks";
 import type { Subject } from "@/lib/types";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 
-const STORAGE_KEY = "kosmos-demo-data-v1";
-/** Clave de la versión anterior (UniHub): se sigue leyendo para no perder los datos demo. */
-const LEGACY_STORAGE_KEY = "unihub-demo-data-v1";
+/** Se conserva el nombre de antes del cambio a KÓSMOS para no perder los datos demo guardados. */
+const STORAGE_KEY = "unihub-demo-data-v1";
 export const DEMO_USER_ID = "demo-user";
 
 const empty = (): Snapshot => ({
@@ -41,7 +40,7 @@ function withUV(subject: Subject & { credits?: number | null }): Subject {
 
 function read(): Snapshot {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return empty();
     const snapshot: Snapshot = { ...empty(), ...JSON.parse(raw) };
     snapshot.subjects = snapshot.subjects.map(withUV);
