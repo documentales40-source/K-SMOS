@@ -5,7 +5,6 @@ export interface NavItem {
   label: string;
   shortLabel: string;
   icon: LucideIcon;
-  soon?: string;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -14,7 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/calendario", label: "Calendario", shortLabel: "Calendario", icon: CalendarDays },
   { href: "/tareas", label: "Tracker de Tareas", shortLabel: "Tareas", icon: CheckSquare },
   { href: "/recursos", label: "Banco de Recursos", shortLabel: "Recursos", icon: FolderOpen },
-  { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet, soon: "Fase 3" },
+  { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet },
 ];
 
 export function isActivePath(pathname: string, href: string) {

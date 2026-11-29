@@ -74,3 +74,42 @@ export type NewResource = Pick<
   Resource,
   "subject_id" | "title" | "type" | "file_url" | "storage_path" | "file_name" | "file_size" | "mime_type" | "tags"
 >;
+
+export type TransactionType = "ingreso" | "gasto";
+
+export interface Transaction {
+  id: string;
+  user_id: string;
+  type: TransactionType;
+  /** Monto positivo en USD con 2 decimales. */
+  amount: number;
+  category: string;
+  description: string | null;
+  /** Fecha del movimiento (YYYY-MM-DD). */
+  date: string;
+  created_at: string;
+}
+
+export interface Budget {
+  id: string;
+  user_id: string;
+  category: string;
+  monthly_limit: number;
+  /** Mes en formato YYYY-MM. */
+  month: string;
+  created_at: string;
+}
+
+export interface SavingsGoal {
+  id: string;
+  user_id: string;
+  title: string;
+  target_amount: number;
+  current_amount: number;
+  deadline: string | null;
+  created_at: string;
+}
+
+export type NewTransaction = Pick<Transaction, "type" | "amount" | "category" | "description" | "date">;
+export type NewBudget = Pick<Budget, "category" | "monthly_limit" | "month">;
+export type NewSavingsGoal = Pick<SavingsGoal, "title" | "target_amount" | "current_amount" | "deadline">;

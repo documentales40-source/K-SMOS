@@ -1,3 +1,4 @@
+import { sumMoney } from "@/lib/finance";
 import { statusForProgress } from "@/lib/tasks";
 import type { Subject } from "@/lib/types";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
@@ -5,7 +6,16 @@ import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 const STORAGE_KEY = "unihub-demo-data-v1";
 export const DEMO_USER_ID = "demo-user";
 
-const empty = (): Snapshot => ({ cycles: [], subjects: [], evaluations: [], tasks: [], resources: [] });
+const empty = (): Snapshot => ({
+  cycles: [],
+  subjects: [],
+  evaluations: [],
+  tasks: [],
+  resources: [],
+  transactions: [],
+  budgets: [],
+  savingsGoals: [],
+});
 
 const KEY_BY_TABLE = {
   academic_cycles: "cycles",
@@ -13,6 +23,9 @@ const KEY_BY_TABLE = {
   evaluations: "evaluations",
   tasks: "tasks",
   resources: "resources",
+  transactions: "transactions",
+  budgets: "budgets",
+  savings_goals: "savingsGoals",
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 // Datos demo guardados antes usaban "credits" (decimal opcional).
@@ -42,6 +55,8 @@ const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
   academic_cycles: { is_active: false },
   tasks: { subject_id: null, description: null, due_date: null, priority: "media", progress: 0 },
   resources: { subject_id: null, file_url: null, storage_path: null, file_name: null, file_size: null, mime_type: null, tags: [] },
+  transactions: { description: null },
+  savings_goals: { current_amount: 0, deadline: null },
 };
 
 /** Igual que el trigger de Supabase: el estado de la tarea sigue al avance. */
@@ -67,6 +82,13 @@ function newId() {
 
 function rows<K extends TableName>(snapshot: Snapshot, table: K): TableRows[K][] {
   return snapshot[KEY_BY_TABLE[table]] as unknown as TableRows[K][];
+}
+
+/** Igual que la restricción única de Supabase: un presupuesto por categoría y mes. */
+function assertUniqueBudget(snapshot: Snapshot, budget: TableRows["budgets"]) {
+  if (snapshot.budgets.some((b) => b.id !== budget.id && b.category === budget.category && b.month === budget.month)) {
+    throw new Error("Ya tienes un presupuesto para esa categoría en ese mes.");
+  }
 }
 
 function assertWeights(snapshot: Snapshot, subjectId: string, weight: number, excludeId?: string) {
@@ -99,6 +121,7 @@ export function createDemoRepository(): Repository {
         const evaluation = row as TableRows["evaluations"];
         assertWeights(snapshot, evaluation.subject_id, evaluation.weight);
       }
+      if (table === "budgets") assertUniqueBudget(snapshot, row as TableRows["budgets"]);
       rows(snapshot, table).push(row);
       write(snapshot);
       return row;
@@ -114,6 +137,7 @@ export function createDemoRepository(): Repository {
         const evaluation = updated as TableRows["evaluations"];
         assertWeights(snapshot, evaluation.subject_id, evaluation.weight, id);
       }
+      if (table === "budgets") assertUniqueBudget(snapshot, updated as TableRows["budgets"]);
       list[index] = updated;
       write(snapshot);
       return updated;
@@ -142,6 +166,18 @@ export function createDemoRepository(): Repository {
       const snapshot = read();
       snapshot.cycles = snapshot.cycles.map((c) => ({ ...c, is_active: c.id === id }));
       write(snapshot);
+    },
+
+    async addToGoal(id, delta) {
+      const snapshot = read();
+      const index = snapshot.savingsGoals.findIndex((goal) => goal.id === id);
+      if (index === -1) throw new Error("La meta ya no existe.");
+      const current_amount = sumMoney([snapshot.savingsGoals[index].current_amount, delta]);
+      if (current_amount < 0) throw new Error("No puedes retirar más de lo ahorrado en la meta.");
+      const updated = { ...snapshot.savingsGoals[index], current_amount };
+      snapshot.savingsGoals[index] = updated;
+      write(snapshot);
+      return updated;
     },
 
     async uploadFile() {

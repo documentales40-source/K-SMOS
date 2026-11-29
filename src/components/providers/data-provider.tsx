@@ -5,18 +5,24 @@ import { useAuth } from "./auth-provider";
 import { getSupabase } from "@/lib/supabase";
 import { createDemoRepository } from "@/lib/data/demo-repository";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
-import { friendlyError, type Repository, type Snapshot } from "@/lib/data/repository";
-import { SAMPLE_CYCLE_NAME, SAMPLE_RESOURCES, SAMPLE_SUBJECTS } from "@/lib/sample-data";
+import { friendlyError, type Repository, type Snapshot, type TableRows } from "@/lib/data/repository";
+import { SAMPLE_BUDGETS, SAMPLE_CYCLE_NAME, SAMPLE_GOALS, SAMPLE_RESOURCES, SAMPLE_SUBJECTS, SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
 import type {
   AcademicCycle,
+  Budget,
   Evaluation,
+  NewBudget,
   NewEvaluation,
   NewResource,
+  NewSavingsGoal,
   NewSubject,
   NewTask,
+  NewTransaction,
   Resource,
+  SavingsGoal,
   Subject,
   Task,
+  Transaction,
 } from "@/lib/types";
 
 /** Datos de un recurso nuevo; los del archivo (ruta, nombre, tamaño, tipo) se completan al subirlo. */
@@ -49,12 +55,37 @@ interface DataContextValue extends Snapshot {
   deleteResource(resource: Resource): Promise<void>;
   /** URL temporal del archivo; con download = true el navegador lo descarga con su nombre original. */
   resourceFileUrl(resource: Resource, download?: boolean): Promise<string>;
+  createTransaction(values: NewTransaction): Promise<Transaction>;
+  updateTransaction(id: string, values: Partial<NewTransaction>): Promise<void>;
+  deleteTransaction(id: string): Promise<void>;
+  createBudget(values: NewBudget): Promise<Budget>;
+  updateBudget(id: string, values: Partial<NewBudget>): Promise<void>;
+  deleteBudget(id: string): Promise<void>;
+  /** Copia al mes `to` los presupuestos de `from` que aún no existan en `to`. */
+  copyBudgets(from: string, to: string): Promise<number>;
+  createGoal(values: NewSavingsGoal): Promise<SavingsGoal>;
+  updateGoal(id: string, values: Partial<NewSavingsGoal>): Promise<void>;
+  deleteGoal(id: string): Promise<void>;
+  /** Abona (o retira, con monto negativo) a una meta de ahorro. */
+  addToGoal(id: string, delta: number): Promise<void>;
   loadSampleData(): Promise<void>;
 }
 
+type FinanceTable = "transactions" | "budgets" | "savings_goals";
+const FINANCE_KEYS = { transactions: "transactions", budgets: "budgets", savings_goals: "savingsGoals" } as const;
+
 const DataContext = createContext<DataContextValue | null>(null);
 
-const EMPTY: Snapshot = { cycles: [], subjects: [], evaluations: [], tasks: [], resources: [] };
+const EMPTY: Snapshot = {
+  cycles: [],
+  subjects: [],
+  evaluations: [],
+  tasks: [],
+  resources: [],
+  transactions: [],
+  budgets: [],
+  savingsGoals: [],
+};
 
 const detachSubjects = <T extends { subject_id: string | null }>(rows: T[], subjectIds: Set<string>): T[] =>
   rows.map((row) => (row.subject_id && subjectIds.has(row.subject_id) ? { ...row, subject_id: null } : row));
@@ -157,6 +188,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setSnapshot((s) => {
       const subjectIds = new Set(s.subjects.filter((sub) => sub.cycle_id === id).map((sub) => sub.id));
       return {
+        ...s,
         cycles: s.cycles.filter((c) => c.id !== id),
         subjects: s.subjects.filter((sub) => !subjectIds.has(sub.id)),
         evaluations: s.evaluations.filter((e) => !subjectIds.has(e.subject_id)),
@@ -263,6 +295,39 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return run((repo) => repo.fileUrl(path, download ? resource.file_name ?? undefined : undefined));
   }, [run]);
 
+  const insertRow = useCallback(async <K extends FinanceTable>(table: K, values: Partial<TableRows[K]>) => {
+    const row = await run((repo) => repo.insert(table, values));
+    const key = FINANCE_KEYS[table];
+    setSnapshot((s) => ({ ...s, [key]: [...(s[key] as TableRows[K][]), row] }));
+    return row;
+  }, [run]);
+
+  const updateRow = useCallback(async <K extends FinanceTable>(table: K, id: string, values: Partial<TableRows[K]>) => {
+    const row = await run((repo) => repo.update(table, id, values));
+    const key = FINANCE_KEYS[table];
+    setSnapshot((s) => ({ ...s, [key]: (s[key] as TableRows[K][]).map((r) => (r.id === id ? row : r)) }));
+  }, [run]);
+
+  const removeRow = useCallback(async (table: FinanceTable, id: string) => {
+    await run((repo) => repo.remove(table, id));
+    const key = FINANCE_KEYS[table];
+    setSnapshot((s) => ({ ...s, [key]: (s[key] as { id: string }[]).filter((r) => r.id !== id) }));
+  }, [run]);
+
+  const copyBudgets = useCallback(async (from: string, to: string) => {
+    const existing = new Set(snapshot.budgets.filter((b) => b.month === to).map((b) => b.category));
+    const source = snapshot.budgets.filter((b) => b.month === from && !existing.has(b.category));
+    for (const budget of source) {
+      await insertRow("budgets", { category: budget.category, monthly_limit: budget.monthly_limit, month: to });
+    }
+    return source.length;
+  }, [snapshot.budgets, insertRow]);
+
+  const addToGoal = useCallback(async (id: string, delta: number) => {
+    const goal = await run((repo) => repo.addToGoal(id, delta));
+    setSnapshot((s) => ({ ...s, savingsGoals: s.savingsGoals.map((g) => (g.id === id ? goal : g)) }));
+  }, [run]);
+
   const loadSampleData = useCallback(async () => {
     const cycle = await createCycle(SAMPLE_CYCLE_NAME, true);
     for (const { evaluations, tasks, ...subjectValues } of SAMPLE_SUBJECTS) {
@@ -277,7 +342,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     for (const resource of SAMPLE_RESOURCES) {
       await createResource(resource);
     }
-  }, [createCycle, createSubject, createEvaluation, createTask, createResource]);
+    for (const transaction of SAMPLE_TRANSACTIONS()) await insertRow("transactions", transaction);
+    for (const budget of SAMPLE_BUDGETS()) await insertRow("budgets", budget).catch(() => undefined);
+    for (const goal of SAMPLE_GOALS) await insertRow("savings_goals", goal);
+  }, [createCycle, createSubject, createEvaluation, createTask, createResource, insertRow]);
 
   const value = useMemo<DataContextValue>(() => {
     const activeCycle = snapshot.cycles.find((c) => c.is_active) ?? null;
@@ -316,12 +384,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       updateResource,
       deleteResource,
       resourceFileUrl,
+      createTransaction: (values) => insertRow("transactions", values),
+      updateTransaction: (id, values) => updateRow("transactions", id, values),
+      deleteTransaction: (id) => removeRow("transactions", id),
+      createBudget: (values) => insertRow("budgets", values),
+      updateBudget: (id, values) => updateRow("budgets", id, values),
+      deleteBudget: (id) => removeRow("budgets", id),
+      copyBudgets,
+      createGoal: (values) => insertRow("savings_goals", values),
+      updateGoal: (id, values) => updateRow("savings_goals", id, values),
+      deleteGoal: (id) => removeRow("savings_goals", id),
+      addToGoal,
       loadSampleData,
     };
   }, [snapshot, loading, error, refresh, createCycle, renameCycle, deleteCycle, setActiveCycle,
     createSubject, updateSubject, deleteSubject, createEvaluation, updateEvaluation, deleteEvaluation,
     createTask, updateTask, deleteTask, createResource, updateResource, deleteResource, resourceFileUrl,
-    loadSampleData]);
+    insertRow, updateRow, removeRow, copyBudgets, addToGoal, loadSampleData]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
