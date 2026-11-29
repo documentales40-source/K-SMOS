@@ -44,7 +44,15 @@ export interface CycleSummary {
   gradedSubjects: number;
 }
 
-/** Promedio ponderado del ciclo por UV. Solo cuentan las materias con al menos una nota. */
+/** Nota de pase (escala 0-10). */
+export const PASSING_GRADE = 6;
+
+/** Nota final de la materia: la registrada a mano o, si no hay, el promedio de sus actividades. */
+export function subjectGrade(subject: Subject, evaluations: Evaluation[]): number | null {
+  return subject.final_grade ?? subjectStats(evaluations).average;
+}
+
+/** Promedio ponderado del ciclo por UV. Solo cuentan las materias con nota. */
 export function cycleSummary(
   subjects: Subject[],
   evaluationsBySubject: Map<string, Evaluation[]>,
@@ -53,13 +61,28 @@ export function cycleSummary(
   let totalUV = 0;
   let gradedSubjects = 0;
   for (const subject of subjects) {
-    const { average } = subjectStats(evaluationsBySubject.get(subject.id) ?? []);
+    const average = subjectGrade(subject, evaluationsBySubject.get(subject.id) ?? []);
     if (average === null) continue;
     weighted += average * subject.uv;
     totalUV += subject.uv;
     gradedSubjects += 1;
   }
   return { average: totalUV > 0 ? round(weighted / totalUV) : null, totalUV, gradedSubjects };
+}
+
+export interface CareerSummary extends CycleSummary {
+  /** UV de las materias con nota ≥ 6.00. */
+  approvedUV: number;
+}
+
+/** CUM: Σ(nota final × UV) ÷ Σ UV con todas las materias con nota de todos los ciclos. */
+export function careerSummary(subjects: Subject[], evaluationsBySubject: Map<string, Evaluation[]>): CareerSummary {
+  let approvedUV = 0;
+  for (const subject of subjects) {
+    const grade = subjectGrade(subject, evaluationsBySubject.get(subject.id) ?? []);
+    if (grade !== null && grade >= PASSING_GRADE) approvedUV += subject.uv;
+  }
+  return { ...cycleSummary(subjects, evaluationsBySubject), approvedUV };
 }
 
 /** Porcentaje que todavía se puede asignar a una materia sin pasar de 100%. */

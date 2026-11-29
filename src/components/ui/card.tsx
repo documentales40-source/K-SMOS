@@ -1,12 +1,18 @@
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 
+export const cardClass = "rounded-2xl border border-nebula/15 bg-abyss/80 p-4 shadow-lg shadow-black/20 backdrop-blur-md sm:p-5";
+
+/** Tarjeta clicable: borde e ícono (`group`) se iluminan en Nebula al pasar el cursor. */
+export const interactiveClass =
+  "group cursor-pointer transition duration-200 hover:border-nebula/45 hover:shadow-[0_0_24px_-6px_rgba(57,212,226,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nebula/70";
+
+/** Para el contenedor del ícono dentro de una tarjeta clicable. */
+export const interactiveIconClass =
+  "transition duration-200 group-hover:bg-nebula/25 group-hover:text-nebula group-hover:shadow-[0_0_16px_rgba(57,212,226,0.5)]";
+
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("rounded-2xl border border-nebula/15 bg-abyss/80 p-4 shadow-lg shadow-black/20 backdrop-blur-md sm:p-5", className)}
-      {...props}
-    />
-  );
+  return <div className={cn(cardClass, className)} {...props} />;
 }
 
 export function ProgressBar({
@@ -48,22 +54,34 @@ export function EmptyState({
   title,
   description,
   children,
+  href,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   description?: string;
   children?: React.ReactNode;
+  /** Vuelve clicable todo el contenedor (solo sin `children`, que pueden traer botones). */
+  href?: string;
 }) {
-  return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-nebula/25 bg-abyss/40 px-6 py-10 text-center">
-      <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-nebula/15 text-nebula">
+  const content = (
+    <>
+      <div className={cn("mb-3 flex size-12 items-center justify-center rounded-2xl bg-nebula/15 text-nebula", href && interactiveIconClass)}>
         <Icon className="size-6" />
       </div>
       <h3 className="font-semibold text-fg">{title}</h3>
       {description && <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>}
       {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
-    </div>
+    </>
   );
+  const className = "flex flex-col items-center rounded-2xl border border-dashed border-nebula/25 bg-abyss/40 px-6 py-10 text-center";
+  if (href && !children) {
+    return (
+      <Link href={href} className={cn(className, interactiveClass, "hover:bg-abyss/60")}>
+        {content}
+      </Link>
+    );
+  }
+  return <div className={className}>{content}</div>;
 }
 
 export function PageHeader({

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useData } from "@/components/providers/data-provider";
-import { Card, ProgressBar } from "@/components/ui/card";
+import { cardClass, interactiveClass, ProgressBar } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { BUDGET_ALERT_PERCENT, budgetUsage, currentMonth, formatMoney, formatMonth, monthSummary } from "@/lib/finance";
 
@@ -16,7 +16,7 @@ export function FinanceSummaryCard({ now, className }: { now: Date; className?: 
   const overBudget = summary.budgetPercent !== null && summary.budgetPercent >= BUDGET_ALERT_PERCENT;
 
   return (
-    <Card className={className}>
+    <Link href="/finanzas" className={cn(cardClass, interactiveClass, "block", className)}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-semibold text-fg">Finanzas del mes</h2>
@@ -29,9 +29,9 @@ export function FinanceSummaryCard({ now, className }: { now: Date; className?: 
             )}
           </p>
         </div>
-        <Link href="/finanzas" className="inline-flex shrink-0 items-center text-sm font-medium text-nebula">
-          Finanzas <ChevronRight className="size-4" />
-        </Link>
+        <span className="inline-flex shrink-0 items-center text-sm font-medium text-nebula">
+          Finanzas <ChevronRight className="size-4 transition group-hover:translate-x-0.5" />
+        </span>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-deep/50 p-3">
@@ -58,6 +58,6 @@ export function FinanceSummaryCard({ now, className }: { now: Date; className?: 
           )}
         </div>
       </div>
-    </Card>
+    </Link>
   );
 }

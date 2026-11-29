@@ -15,6 +15,8 @@ export interface Subject {
   color: string;
   /** Unidades valorativas (entero positivo). */
   uv: number;
+  /** Nota final registrada a mano (0-10); si es null se usa el promedio de las actividades. */
+  final_grade: number | null;
   created_at: string;
 }
 
@@ -30,7 +32,8 @@ export interface Evaluation {
 }
 
 export type NewCycle = Pick<AcademicCycle, "name">;
-export type NewSubject = Pick<Subject, "cycle_id" | "name" | "code" | "color" | "uv">;
+export type NewSubject = Pick<Subject, "cycle_id" | "name" | "code" | "color" | "uv"> &
+  Partial<Pick<Subject, "final_grade">>;
 export type NewEvaluation = Pick<Evaluation, "subject_id" | "name" | "weight" | "grade" | "due_date">;
 
 export type TaskPriority = "alta" | "media" | "baja";

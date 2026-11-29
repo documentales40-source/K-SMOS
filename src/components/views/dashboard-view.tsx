@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, CalendarClock, ChevronRight, Hourglass, TrendingUp } from "lucide-react";
+import { BookOpen, CalendarClock, ChevronRight, GraduationCap, Hourglass, TrendingUp } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useData } from "@/components/providers/data-provider";
 import { EvaluationItem } from "@/components/academics/evaluation-item";
@@ -15,7 +15,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { FinanceSummaryCard } from "@/components/finance/finance-summary-card";
 import { cn } from "@/lib/cn";
 import { formatLongDate, parseISODate, relativeDays, daysUntil, toISODate } from "@/lib/dates";
-import { cycleSummary, formatGrade, subjectStats } from "@/lib/grades";
+import { careerSummary, cycleSummary, formatGrade, subjectGrade, subjectStats } from "@/lib/grades";
 
 function useNow(intervalMs: number) {
   const [now, setNow] = useState(() => new Date());
@@ -38,7 +38,7 @@ function countdown(dueDate: string, now: Date) {
 
 export function DashboardView() {
   const { user } = useAuth();
-  const { loading, activeCycle, activeSubjects, evaluationsBySubject, subjectById } = useData();
+  const { loading, activeCycle, activeSubjects, subjects, evaluationsBySubject, subjectById } = useData();
   const now = useNow(30_000);
 
   if (loading) return <PageLoader />;
@@ -79,6 +79,7 @@ export function DashboardView() {
   }
 
   const summary = cycleSummary(activeSubjects, evaluationsBySubject);
+  const career = careerSummary(subjects, evaluationsBySubject);
   const upcoming = activeSubjects
     .flatMap((subject) => evaluationsBySubject.get(subject.id) ?? [])
     .filter((evaluation) => evaluation.due_date && evaluation.due_date >= today && evaluation.grade === null)
@@ -91,7 +92,7 @@ export function DashboardView() {
   return (
     <>
       {header}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={TrendingUp}
           label="Promedio ponderado del ciclo"
@@ -102,6 +103,21 @@ export function DashboardView() {
               : `${summary.totalUV} UV · ${summary.gradedSubjects} de ${activeSubjects.length} materias con nota`
           }
           tone="bg-nebula/15 text-nebula"
+          valueClassName="lg:text-xl 2xl:text-2xl"
+          href="/materias"
+        />
+        <StatCard
+          icon={GraduationCap}
+          label="Promedio global de carrera (CUM)"
+          value={formatGrade(career.average)}
+          detail={
+            career.average === null
+              ? "Aún sin notas"
+              : `${career.totalUV} UV cursadas · ${career.approvedUV} aprobadas`
+          }
+          tone="bg-nebula/15 text-nebula"
+          valueClassName="lg:text-xl 2xl:text-2xl"
+          href="/materias#carrera"
         />
         <StatCard
           icon={BookOpen}
@@ -109,6 +125,8 @@ export function DashboardView() {
           value={activeSubjects.length}
           detail={activeCycle.name}
           tone="bg-nebula/15 text-nebula"
+          valueClassName="lg:text-xl 2xl:text-2xl"
+          href="/materias"
         />
         <StatCard
           icon={Hourglass}
@@ -116,6 +134,8 @@ export function DashboardView() {
           value={next ? countdown(next.due_date!, now) : "—"}
           detail={next ? `${next.name} · ${nextSubject?.name ?? ""}` : "Nada pendiente con fecha"}
           tone={nextIsUrgent ? "bg-pulse/15 text-pulse" : "bg-nebula/15 text-nebula"}
+          valueClassName="lg:text-xl 2xl:text-2xl"
+          href="/calendario"
         />
       </div>
 
@@ -128,7 +148,7 @@ export function DashboardView() {
             </Link>
           </div>
           {upcoming.length === 0 ? (
-            <EmptyState icon={CalendarClock} title="Todo al día" description="No tienes evaluaciones pendientes con fecha." />
+            <EmptyState href="/calendario" icon={CalendarClock} title="Todo al día" description="No tienes evaluaciones pendientes con fecha." />
           ) : (
             <div className="-mx-3">
               {upcoming.map((evaluation) => {
@@ -167,7 +187,7 @@ export function DashboardView() {
             </Link>
           </div>
           {activeSubjects.length === 0 ? (
-            <EmptyState icon={BookOpen} title="Sin materias" description="Agrega materias al ciclo activo para ver tu progreso." />
+            <EmptyState href="/materias" icon={BookOpen} title="Sin materias" description="Agrega materias al ciclo activo para ver tu progreso." />
           ) : (
             <ul className="space-y-4">
               {activeSubjects.map((subject) => {
@@ -179,7 +199,7 @@ export function DashboardView() {
                         <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: subject.color }} />
                         <span className="flex-1 truncate text-sm font-medium text-fg">{subject.name}</span>
                         <span className="text-xs text-muted">{stats.evaluatedPercent}% evaluado</span>
-                        <GradeBadge value={stats.average} />
+                        <GradeBadge value={subjectGrade(subject, evaluationsBySubject.get(subject.id) ?? [])} />
                       </div>
                       <ProgressBar value={stats.evaluatedPercent} />
                     </Link>

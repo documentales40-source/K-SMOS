@@ -26,6 +26,7 @@ export function SubjectForm({
   const [code, setCode] = useState("");
   const [color, setColor] = useState(SUBJECT_COLORS[0]);
   const [uv, setUV] = useState("4");
+  const [finalGrade, setFinalGrade] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = useRef<Subject | null>(null);
@@ -38,6 +39,7 @@ export function SubjectForm({
     setCode(subject?.code ?? "");
     setColor(subject?.color ?? SUBJECT_COLORS.find((c) => !used.has(c)) ?? SUBJECT_COLORS[0]);
     setUV(String(subject?.uv ?? 4));
+    setFinalGrade(subject?.final_grade == null ? "" : subject.final_grade.toFixed(2));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, subject?.id, cycleId]);
@@ -50,12 +52,17 @@ export function SubjectForm({
     if (!/^\d+$/.test(uv.trim()) || uvValue < 1 || uvValue > 99) {
       return setError("Las UV deben ser un número entero entre 1 y 99.");
     }
+    const gradeText = finalGrade.trim().replace(",", ".");
+    if (gradeText && (!/^\d{1,2}(\.\d{1,2})?$/.test(gradeText) || Number(gradeText) > 10)) {
+      return setError("La nota final debe estar entre 0.00 y 10.00 (máximo 2 decimales).");
+    }
     const values = {
       cycle_id: cycleId,
       name: name.trim(),
       code: code.trim() || null,
       color,
       uv: uvValue,
+      final_grade: gradeText ? Number(gradeText) : null,
     };
     setBusy(true);
     try {
@@ -63,7 +70,7 @@ export function SubjectForm({
         // Solo se envían los campos cambiados para no pisar ediciones hechas en otro dispositivo.
         const original = initial.current ?? subject;
         const patch = Object.fromEntries(
-          Object.entries(values).filter(([key, value]) => original[key as keyof typeof values] !== value),
+          Object.entries(values).filter(([key, value]) => (original[key as keyof typeof values] ?? null) !== value),
         ) as Partial<typeof values>;
         if (Object.keys(patch).length > 0) await updateSubject(subject.id, patch);
       } else await createSubject(values);
@@ -122,6 +129,19 @@ export function SubjectForm({
             />
           </Field>
         </div>
+        <Field
+          label="Nota final (opcional)"
+          htmlFor={`${id}-final`}
+          hint="Para materias ya cursadas. Si la dejas vacía, se usa el promedio de las actividades."
+        >
+          <Input
+            id={`${id}-final`}
+            inputMode="decimal"
+            value={finalGrade}
+            onChange={(e) => setFinalGrade(e.target.value)}
+            placeholder="Ej. 8.50"
+          />
+        </Field>
         <Field label="Color">
           <div className="flex flex-wrap gap-2">
             {SUBJECT_COLORS.map((option) => (
