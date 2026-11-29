@@ -30,7 +30,7 @@ export function PriorityTasksCard({ now, className }: { now: Date; className?: s
         </Link>
       </div>
       {top.length === 0 ? (
-        <EmptyState icon={ListChecks} title="Sin tareas pendientes" description="Agrega tareas para verlas aquí con su avance." />
+        <EmptyState href="/tareas" icon={ListChecks} title="Sin tareas pendientes" description="Agrega tareas para verlas aquí con su avance." />
       ) : (
         <ul className="space-y-3">
           {top.map((task) => (

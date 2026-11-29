@@ -70,10 +70,18 @@ export function SubjectDetailView({ subjectId }: { subjectId: string }) {
           </div>
         </div>
         <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-          <div className="rounded-xl bg-deep/60 p-3">
-            <p className="text-xs text-muted">Promedio</p>
-            <p className="text-2xl font-bold tabular-nums text-fg">{formatGrade(stats.average)}</p>
-          </div>
+          {subject.final_grade != null ? (
+            <div className="rounded-xl bg-deep/60 p-3">
+              <p className="text-xs text-muted">Nota final</p>
+              <p className="text-2xl font-bold tabular-nums text-nebula">{formatGrade(subject.final_grade)}</p>
+              <p className="text-[11px] text-muted">Actividades: {formatGrade(stats.average)}</p>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-deep/60 p-3">
+              <p className="text-xs text-muted">Promedio</p>
+              <p className="text-2xl font-bold tabular-nums text-fg">{formatGrade(stats.average)}</p>
+            </div>
+          )}
           <div className="rounded-xl bg-deep/60 p-3">
             <p className="text-xs text-muted">Evaluado</p>
             <p className="text-2xl font-bold tabular-nums text-fg">{stats.evaluatedPercent}%</p>

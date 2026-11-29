@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleSummary, remainingPercent, subjectStats } from "./grades";
+import { careerSummary, cycleSummary, remainingPercent, subjectGrade, subjectStats } from "./grades";
 import type { Evaluation, Subject } from "./types";
 
 const evaluation = (overrides: Partial<Evaluation>): Evaluation => ({
@@ -22,6 +22,7 @@ const subject = (overrides: Partial<Subject>): Subject => ({
   code: null,
   color: "#6366f1",
   uv: 4,
+  final_grade: null,
   created_at: "",
   ...overrides,
 });
@@ -83,5 +84,37 @@ describe("remainingPercent", () => {
     const evaluations = [evaluation({ id: "x", weight: 30 }), evaluation({ id: "y", weight: 50 })];
     expect(remainingPercent(evaluations)).toBe(20);
     expect(remainingPercent(evaluations, "y")).toBe(70);
+  });
+});
+
+describe("subjectGrade", () => {
+  it("usa la nota final registrada antes que el promedio de actividades", () => {
+    const evals = [evaluation({ grade: 6 })];
+    expect(subjectGrade(subject({ final_grade: 8.5 }), evals)).toBe(8.5);
+    expect(subjectGrade(subject({}), evals)).toBe(6);
+    expect(subjectGrade(subject({}), [])).toBeNull();
+  });
+});
+
+describe("careerSummary (CUM)", () => {
+  it("pondera todas las materias con nota de todos los ciclos", () => {
+    const subjects = [
+      subject({ id: "p1", cycle_id: "c1", uv: 4, final_grade: 8.2 }),
+      subject({ id: "p2", cycle_id: "c1", uv: 4, final_grade: 5.5 }),
+      subject({ id: "p3", cycle_id: "c1", uv: 3, final_grade: 9.1 }),
+      subject({ id: "a", cycle_id: "c2", uv: 4 }),
+      subject({ id: "b", cycle_id: "c2", uv: 5 }),
+    ];
+    const map = new Map([
+      ["a", [evaluation({ subject_id: "a", weight: 50, grade: 7 }), evaluation({ subject_id: "a", weight: 50, grade: 8 })]],
+      ["b", [evaluation({ subject_id: "b", grade: null })]],
+    ]);
+    // (8.2·4 + 5.5·4 + 9.1·3 + 7.5·4) ÷ 15 = 112.1 ÷ 15 = 7.4733…
+    expect(careerSummary(subjects, map)).toEqual({ average: 7.47, totalUV: 15, gradedSubjects: 4, approvedUV: 11 });
+  });
+
+  it("cuenta 6.00 como aprobada y no suma materias sin nota", () => {
+    const subjects = [subject({ id: "a", uv: 4, final_grade: 6 }), subject({ id: "b", uv: 3 })];
+    expect(careerSummary(subjects, new Map())).toEqual({ average: 6, totalUV: 4, gradedSubjects: 1, approvedUV: 4 });
   });
 });

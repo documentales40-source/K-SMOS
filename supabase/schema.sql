@@ -28,6 +28,8 @@ create table if not exists public.subjects (
   code        text check (code is null or char_length(code) <= 30),
   color       text not null default '#6366f1' check (color ~ '^#[0-9a-fA-F]{6}$'),
   uv          smallint not null default 4 check (uv between 1 and 99),
+  -- Nota final registrada a mano (materias de ciclos pasados). Si es null se usa el promedio de las actividades.
+  final_grade numeric(4,2) check (final_grade is null or (final_grade >= 0 and final_grade <= 10)),
   created_at  timestamptz not null default now()
 );
 -- Migración segura: bases creadas antes usaban "credits" (decimal opcional); se pasa a "uv" entero.
@@ -46,6 +48,11 @@ begin
     alter table public.subjects add constraint subjects_uv_check check (uv between 1 and 99);
   end if;
 end $$;
+
+-- Migración segura: nota final opcional para el Promedio Global de Carrera (CUM).
+alter table public.subjects
+  add column if not exists final_grade numeric(4,2)
+  check (final_grade is null or (final_grade >= 0 and final_grade <= 10));
 
 create index if not exists subjects_user_idx on public.subjects (user_id);
 create index if not exists subjects_cycle_idx on public.subjects (cycle_id);

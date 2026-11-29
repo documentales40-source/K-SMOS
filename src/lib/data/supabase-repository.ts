@@ -18,7 +18,11 @@ const SIGNED_URL_SECONDS = 60 * 10;
 function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[K] {
   if (table === "subjects") {
     const subject = row as TableRows["subjects"];
-    return { ...subject, uv: Number(subject.uv) } as TableRows[K];
+    return {
+      ...subject,
+      uv: Number(subject.uv),
+      final_grade: subject.final_grade == null ? null : Number(subject.final_grade),
+    } as TableRows[K];
   }
   if (table === "evaluations") {
     const evaluation = row as TableRows["evaluations"];

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { createDemoRepository } from "@/lib/data/demo-repository";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
 import { friendlyError, type Repository, type Snapshot, type TableRows } from "@/lib/data/repository";
-import { SAMPLE_BUDGETS, SAMPLE_CYCLE_NAME, SAMPLE_GOALS, SAMPLE_RESOURCES, SAMPLE_SUBJECTS, SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
+import { SAMPLE_BUDGETS, SAMPLE_CYCLE_NAME, SAMPLE_GOALS, SAMPLE_PAST_CYCLE_NAME, SAMPLE_PAST_SUBJECTS, SAMPLE_RESOURCES, SAMPLE_SUBJECTS, SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
 import type {
   AcademicCycle,
   Budget,
@@ -329,6 +329,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [run]);
 
   const loadSampleData = useCallback(async () => {
+    const pastCycle = await createCycle(SAMPLE_PAST_CYCLE_NAME, false);
+    for (const subjectValues of SAMPLE_PAST_SUBJECTS) {
+      await createSubject({ ...subjectValues, cycle_id: pastCycle.id });
+    }
     const cycle = await createCycle(SAMPLE_CYCLE_NAME, true);
     for (const { evaluations, tasks, ...subjectValues } of SAMPLE_SUBJECTS) {
       const subject = await createSubject({ ...subjectValues, cycle_id: cycle.id });

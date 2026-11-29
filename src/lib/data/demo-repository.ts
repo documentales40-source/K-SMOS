@@ -29,10 +29,12 @@ const KEY_BY_TABLE = {
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 // Datos demo guardados antes usaban "credits" (decimal opcional).
+// y no tenían "final_grade".
 function withUV(subject: Subject & { credits?: number | null }): Subject {
-  if (typeof subject.uv === "number") return subject;
+  const final_grade = subject.final_grade ?? null;
+  if (typeof subject.uv === "number") return { ...subject, final_grade };
   const { credits, ...rest } = subject;
-  return { ...rest, uv: Math.min(99, Math.max(1, Math.round(credits ?? 4))) };
+  return { ...rest, final_grade, uv: Math.min(99, Math.max(1, Math.round(credits ?? 4))) };
 }
 
 function read(): Snapshot {
