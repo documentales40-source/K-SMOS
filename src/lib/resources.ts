@@ -81,7 +81,7 @@ export function safeFileName(name: string): string {
 export function isValidUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
+    return /^https?:\/\//i.test(value) && (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.hostname);
   } catch {
     return false;
   }
@@ -90,7 +90,11 @@ export function isValidUrl(value: string): boolean {
 /** Agrega https:// si se pegó un enlace sin protocolo (ej. "github.com/usuario/repo"). */
 export function normalizeUrl(value: string): string {
   const trimmed = value.trim();
-  if (!trimmed || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
+  if (!trimmed) return trimmed;
+  const web = /^(https?):\/*(.*)$/i.exec(trimmed);
+  if (web) return `${web[1].toLowerCase()}://${web[2]}`;
+  // Otros esquemas (mailto:, javascript:, ftp://…) se dejan tal cual para que la validación los rechace.
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) || /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
 

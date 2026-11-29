@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, matchesSearch, normalizeUrl, parseTags, resourceKind, safeFileName } from "./resources";
+import { formatBytes, isValidUrl, matchesSearch, normalizeUrl, parseTags, resourceKind, safeFileName } from "./resources";
 
 describe("recursos", () => {
   it("detecta el tipo por extensión o enlace", () => {
@@ -32,6 +32,13 @@ describe("recursos", () => {
     expect(safeFileName("###")).toBe("archivo");
     expect(normalizeUrl("github.com/u/r")).toBe("https://github.com/u/r");
     expect(normalizeUrl("http://x.com")).toBe("http://x.com");
+    expect(normalizeUrl("example.org:8443/x")).toBe("https://example.org:8443/x");
+    expect(normalizeUrl("https:example.org")).toBe("https://example.org");
+    expect(normalizeUrl("HTTPS:/example.org")).toBe("https://example.org");
+    expect(isValidUrl(normalizeUrl("example.org:8443"))).toBe(true);
+    expect(isValidUrl(normalizeUrl("javascript:alert(1)"))).toBe(false);
+    expect(isValidUrl(normalizeUrl("mailto:a@b.com"))).toBe(false);
+    expect(isValidUrl("https:example.org")).toBe(false);
   });
 
   it("busca por título, etiqueta o archivo sin tildes", () => {
