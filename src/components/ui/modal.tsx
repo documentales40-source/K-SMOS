@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button, IconButton } from "./button";
 import { FormError } from "./form";
@@ -32,7 +33,8 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
 
   if (!open) return null;
 
-  return (
+  // Portal: un ancestro con backdrop-filter (las tarjetas) volvería "fixed" relativo a la tarjeta.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-deep/80" onClick={onClose} aria-hidden />
       <div
@@ -56,7 +58,8 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
