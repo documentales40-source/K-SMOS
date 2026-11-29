@@ -1,7 +1,7 @@
-// Service worker de UniHub: permite instalar la app y abrirla sin conexión.
-const CACHE = "unihub-v3";
+// Service worker de KÓSMOS: permite instalar la app y abrirla sin conexión.
+const CACHE = "kosmos-v1";
 const PAGES = ["/", "/login", "/materias", "/calendario", "/tareas", "/recursos", "/finanzas"];
-const OFFLINE_URLS = [...PAGES, "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
+const OFFLINE_URLS = [...PAGES, "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/brand/kosmos-mark.webp"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE_URLS)));
@@ -12,7 +12,7 @@ self.addEventListener("install", (event) => {
 async function migrateCache(key) {
   const [previous, current] = await Promise.all([caches.open(key), caches.open(CACHE)]);
   for (const request of await previous.keys()) {
-    if (new URL(request.url).pathname.startsWith("/icons/") || (await current.match(request))) continue;
+    if (new URL(request.url).pathname.startsWith("/icons/") || new URL(request.url).pathname.startsWith("/brand/") || (await current.match(request))) continue;
     const response = await previous.match(request);
     if (response) await current.put(request, response);
   }
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   // Archivos estáticos con hash: primero caché.
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/brand/")) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

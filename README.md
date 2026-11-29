@@ -1,4 +1,4 @@
-# UniHub
+# KÓSMOS
 
 App personal de organización universitaria y financiera. Funciona en el navegador y se puede **instalar como app** en Windows, Mac, Android y iPhone. Tus datos se guardan en la nube (Supabase) y se sincronizan en tiempo real entre tu PC y tu celular.
 
@@ -32,7 +32,7 @@ App personal de organización universitaria y financiera. Funciona en el navegad
 
 1. Entra a [supabase.com](https://supabase.com) y pulsa **Start your project**. Regístrate (puedes usar tu cuenta de GitHub).
 2. Pulsa **New project**:
-   - **Name:** `unihub`
+   - **Name:** `kosmos`
    - **Database Password:** inventa una contraseña y guárdala.
    - **Region:** la más cercana (por ejemplo, *East US*).
    - Plan **Free**. Pulsa **Create new project** y espera 1-2 minutos.
@@ -94,7 +94,7 @@ Para usarla en el celular, la app debe estar publicada en internet (con HTTPS). 
 
 Instalar como app:
 
-- **Windows / Mac (Chrome o Edge):** abre la dirección y pulsa el ícono de **Instalar** en la barra de direcciones (o menú ⋮ > *Instalar UniHub*).
+- **Windows / Mac (Chrome o Edge):** abre la dirección y pulsa el ícono de **Instalar** en la barra de direcciones (o menú ⋮ > *Instalar KÓSMOS*).
 - **Android (Chrome):** menú ⋮ > **Agregar a pantalla de inicio** / **Instalar app**.
 - **iPhone (Safari):** botón **Compartir** > **Agregar a pantalla de inicio**.
 

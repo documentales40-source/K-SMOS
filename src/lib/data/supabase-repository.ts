@@ -160,7 +160,7 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
     },
 
     subscribe(onChange) {
-      const channel = client.channel(`unihub-${userId}`);
+      const channel = client.channel(`kosmos-${userId}`);
       const filter = `user_id=eq.${userId}`;
       for (const table of TABLES) {
         channel

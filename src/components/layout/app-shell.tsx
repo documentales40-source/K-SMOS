@@ -3,21 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Cloud, HardDrive, Loader2, LogOut } from "lucide-react";
+import { Cloud, HardDrive, LogOut } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { DataProvider, useData } from "@/components/providers/data-provider";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { Logo } from "./logo";
+import { BrandLoader, Logo } from "./logo";
 import { NAV_ITEMS, isActivePath } from "./nav-items";
-
-function FullScreenLoader() {
-  return (
-    <div className="flex min-h-dvh items-center justify-center">
-      <Loader2 className="size-8 animate-spin text-nebula" aria-label="Cargando" />
-    </div>
-  );
-}
 
 function SyncBadge() {
   const { user } = useAuth();
@@ -37,7 +29,7 @@ function Sidebar() {
   const pathname = usePathname();
   const { user, signOut } = useAuth();
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-nebula/15 bg-abyss/80 backdrop-blur-md md:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-nebula/15 bg-gradient-to-b from-abyss/90 to-deep/90 backdrop-blur-md md:flex">
       <div className="px-5 py-5">
         <Logo />
       </div>
@@ -50,10 +42,10 @@ function Sidebar() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                 active
-                  ? "bg-nebula/15 text-nebula shadow-[0_0_18px_-6px_rgba(57,212,226,0.6)]"
-                  : "text-muted hover:bg-nebula/5 hover:text-fg",
+                  ? "bg-pulse/12 text-pulse shadow-[0_0_20px_-6px_rgba(255,61,142,0.55)] ring-1 ring-pulse/25"
+                  : "text-fg/75 hover:bg-nebula/8 hover:text-fg [&_svg]:text-nebula/80",
               )}
             >
               <item.icon className="size-5 shrink-0" />
@@ -81,7 +73,7 @@ function MobileHeader() {
   const { signOut } = useAuth();
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between border-b border-nebula/15 bg-canvas/80 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
-      <Logo />
+      <Logo tagline={false} />
       <div className="flex items-center gap-1">
         <SyncBadge />
         <IconButton label="Cerrar sesión" onClick={() => void signOut()}>
@@ -108,11 +100,11 @@ function BottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 px-0.5 py-2 text-[10px] font-medium transition-colors",
-                  active ? "text-nebula" : "text-muted",
+                  "flex flex-col items-center gap-0.5 px-0.5 py-2 text-[11px] font-medium transition-colors",
+                  active ? "text-pulse" : "text-fg/70 [&_svg]:text-nebula/80",
                 )}
               >
-                <span className={cn("rounded-full px-3 py-1 transition-colors", active && "bg-nebula/15 shadow-[0_0_14px_-4px_rgba(57,212,226,0.6)]")}>
+                <span className={cn("rounded-full px-3 py-1 transition-colors", active && "bg-pulse/15 shadow-[0_0_14px_-4px_rgba(255,61,142,0.6)]")}>
                   <item.icon className="size-5" />
                 </span>
                 <span className="w-full truncate text-center">{item.shortLabel}</span>
@@ -146,7 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
 
-  if (loading || !user) return <FullScreenLoader />;
+  if (loading || !user) return <BrandLoader />;
 
   return (
     <DataProvider>

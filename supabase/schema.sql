@@ -1,5 +1,5 @@
 -- =========================================================
--- UniHub · Esquema de base de datos para Supabase (Fases 1, 2 y 3)
+-- KÓSMOS · Esquema de base de datos para Supabase (Fases 1, 2 y 3)
 -- Copia todo este archivo en Supabase > SQL Editor > Run.
 -- Se puede ejecutar varias veces sin romper nada.
 -- =========================================================
@@ -26,7 +26,7 @@ create table if not exists public.subjects (
   cycle_id    uuid not null references public.academic_cycles (id) on delete cascade,
   name        text not null check (char_length(name) between 1 and 120),
   code        text check (code is null or char_length(code) <= 30),
-  color       text not null default '#6366f1' check (color ~ '^#[0-9a-fA-F]{6}$'),
+  color       text not null default '#39d4e2' check (color ~ '^#[0-9a-fA-F]{6}$'),
   uv          smallint not null default 4 check (uv between 1 and 99),
   -- Nota final registrada a mano (materias de ciclos pasados). Si es null se usa el promedio de las actividades.
   final_grade numeric(4,2) check (final_grade is null or (final_grade >= 0 and final_grade <= 10)),

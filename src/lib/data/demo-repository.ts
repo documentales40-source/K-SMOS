@@ -3,6 +3,7 @@ import { statusForProgress } from "@/lib/tasks";
 import type { Subject } from "@/lib/types";
 import type { Repository, Snapshot, TableName, TableRows } from "./repository";
 
+/** Se conserva el nombre de antes del cambio a KÓSMOS para no perder los datos demo guardados. */
 const STORAGE_KEY = "unihub-demo-data-v1";
 export const DEMO_USER_ID = "demo-user";
 

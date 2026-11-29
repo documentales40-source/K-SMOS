@@ -41,7 +41,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-nebula/15 bg-abyss shadow-2xl shadow-black/50 sm:max-w-lg sm:rounded-3xl"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-nebula/20 bg-gradient-to-b from-abyss to-[#0a1d27] shadow-2xl shadow-black/50 sm:max-w-lg sm:rounded-3xl"
       >
         <div className="flex items-center justify-between border-b border-nebula/10 px-5 py-4">
           <h2 id={titleId} className="text-lg font-semibold text-fg">
