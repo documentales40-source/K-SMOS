@@ -65,10 +65,30 @@ export function DashboardView() {
     </>
   );
 
+  const career = careerSummary(subjects, evaluationsBySubject);
+  const careerCard = (
+    <StatCard
+      icon={GraduationCap}
+      label="Promedio global de carrera (CUM)"
+      value={formatGrade(career.average)}
+      detail={
+        career.average === null
+          ? "Aún sin notas"
+          : `${career.totalUV} UV cursadas · ${career.approvedUV} aprobadas`
+      }
+      tone="bg-nebula/15 text-nebula"
+      valueClassName="lg:text-xl 2xl:text-2xl"
+      href="/materias#carrera"
+    />
+  );
+
   if (!activeCycle) {
     return (
       <>
         {header}
+        {career.average !== null && (
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{careerCard}</div>
+        )}
         <NoActiveCycle />
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <PriorityTasksCard now={now} />
@@ -79,7 +99,6 @@ export function DashboardView() {
   }
 
   const summary = cycleSummary(activeSubjects, evaluationsBySubject);
-  const career = careerSummary(subjects, evaluationsBySubject);
   const upcoming = activeSubjects
     .flatMap((subject) => evaluationsBySubject.get(subject.id) ?? [])
     .filter((evaluation) => evaluation.due_date && evaluation.due_date >= today && evaluation.grade === null)
@@ -106,19 +125,7 @@ export function DashboardView() {
           valueClassName="lg:text-xl 2xl:text-2xl"
           href="/materias"
         />
-        <StatCard
-          icon={GraduationCap}
-          label="Promedio global de carrera (CUM)"
-          value={formatGrade(career.average)}
-          detail={
-            career.average === null
-              ? "Aún sin notas"
-              : `${career.totalUV} UV cursadas · ${career.approvedUV} aprobadas`
-          }
-          tone="bg-nebula/15 text-nebula"
-          valueClassName="lg:text-xl 2xl:text-2xl"
-          href="/materias#carrera"
-        />
+        {careerCard}
         <StatCard
           icon={BookOpen}
           label="Materias activas"
