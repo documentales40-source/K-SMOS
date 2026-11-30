@@ -100,10 +100,10 @@ export function GoalForm({
     <Modal
       open={open}
       title={goal ? "Editar meta" : "Nueva meta"}
-      onClose={onClose}
+      onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
           <Button type="submit" form="goal-form" loading={busy}>Guardar</Button>
         </>
       }

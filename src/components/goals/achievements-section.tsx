@@ -116,10 +116,10 @@ function AchievementForm({ open, achievement, onClose }: { open: boolean; achiev
     <Modal
       open={open}
       title={achievement ? "Editar logro" : "Nuevo logro"}
-      onClose={onClose}
+      onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
           <Button type="submit" form="achievement-form" loading={busy}>Guardar</Button>
         </>
       }
