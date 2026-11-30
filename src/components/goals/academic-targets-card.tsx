@@ -60,7 +60,7 @@ function TargetBlock({
 function parseTarget(value: string): number | null | "invalid" {
   if (!value.trim()) return null;
   const n = parseDecimal(value);
-  return n === null || n < 0 || n > 10 ? "invalid" : Math.round(n * 100) / 100;
+  return n === null || !Number.isFinite(n) || n < 0 || n > 10 ? "invalid" : Math.round(n * 100) / 100;
 }
 
 export function AcademicTargetsCard() {
