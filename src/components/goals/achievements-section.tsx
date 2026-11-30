@@ -69,6 +69,7 @@ function AchievementForm({ open, achievement, onClose }: { open: boolean; achiev
   const [category, setCategory] = useState<AchievementCategory>("certificado");
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -80,12 +81,14 @@ function AchievementForm({ open, achievement, onClose }: { open: boolean; achiev
     setCategory(achievement?.category ?? "certificado");
     setNotes(achievement?.notes ?? "");
     setFile(null);
+    setFileError(null);
     setError(null);
   }, [open, achievement]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim()) return setError("Escribe el nombre del logro.");
+    if (fileError) return setError(fileError);
     setBusy(true);
     setError(null);
     let uploaded: string | null = null;
@@ -159,8 +162,10 @@ function AchievementForm({ open, achievement, onClose }: { open: boolean; achiev
               if (problem) {
                 e.target.value = "";
                 setFile(null);
+                setFileError(problem);
                 return setError(problem);
               }
+              setFileError(null);
               setError(null);
               setFile(picked);
               if (picked && !title.trim()) setTitle(picked.name.replace(/\.[^.]+$/, "").slice(0, 200));

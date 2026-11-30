@@ -34,6 +34,7 @@ export function GoalForm({
   const [step, setStep] = useState("");
   const [media, setMedia] = useState<File | null>(null);
   const [removeMedia, setRemoveMedia] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -49,6 +50,7 @@ export function GoalForm({
     setStep("");
     setMedia(null);
     setRemoveMedia(false);
+    setFileError(null);
     setError(null);
   }, [open, goal]);
 
@@ -64,6 +66,7 @@ export function GoalForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!title.trim()) return setError("Escribe el título de la meta.");
+    if (fileError) return setError(fileError);
     setBusy(true);
     setError(null);
     let uploaded: string | null = null;
@@ -207,8 +210,10 @@ export function GoalForm({
                 if (problem) {
                   e.target.value = "";
                   setMedia(null);
+                  setFileError(problem);
                   return setError(problem);
                 }
+                setFileError(null);
                 setError(null);
                 setMedia(file);
               }}
