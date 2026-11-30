@@ -68,7 +68,7 @@ const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
   savings_goals: { current_amount: 0, deadline: null },
   academic_targets: { target_cycle_average: null, target_cum: null, goals_background_url: null, goals_background_path: null },
   goals: {
-    category: "otro", description: null, motivation_note: null, target_date: null, progress: 0, status: "en_progreso",
+    category: "otro", kind: "personal", target_value: null, cycle_id: null, evaluation_id: null, description: null, motivation_note: null, target_date: null, progress: 0, status: "en_progreso",
     milestones: [], celebration_media_url: null, celebration_media_path: null, celebration_media_type: null,
   },
   achievements: {

@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { ImageIcon, RotateCcw } from "lucide-react";
-import { AcademicTargetsCard } from "@/components/goals/academic-targets-card";
 import { AchievementsSection } from "@/components/goals/achievements-section";
 import { fileProblem } from "@/components/goals/file-checks";
 import { GoalsSection } from "@/components/goals/goals-section";
@@ -84,8 +83,8 @@ export function GoalsView() {
           <input ref={input} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => changeBackground(e.target.files?.[0])} />
           <FormError message={error} />
         </div>
-        <AcademicTargetsCard />
-        <GoalsSection />
+        <GoalsSection scope="academic" />
+        <GoalsSection scope="personal" />
         <AchievementsSection />
       </div>
     </>

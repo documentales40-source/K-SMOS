@@ -131,6 +131,8 @@ export interface AcademicTarget {
 
 export type GoalCategory = "certificacion" | "diplomado" | "concurso" | "academico" | "otro";
 export type GoalStatus = "en_progreso" | "completada";
+/** personal: avance manual o por sub-pasos; el resto avanza solo con las notas. */
+export type GoalKind = "personal" | "promedio_ciclo" | "cum" | "evaluacion";
 export type MediaType = "audio" | "video";
 
 export interface Milestone {
@@ -144,6 +146,11 @@ export interface Goal {
   user_id: string;
   title: string;
   category: GoalCategory;
+  kind: GoalKind;
+  /** Nota meta (0-10) de las metas académicas. */
+  target_value: number | null;
+  cycle_id: string | null;
+  evaluation_id: string | null;
   description: string | null;
   motivation_note: string | null;
   target_date: string | null;

@@ -408,6 +408,24 @@ create table if not exists public.goals (
 );
 create index if not exists goals_user_idx on public.goals (user_id);
 
+-- Metas académicas: avanzan solas con el promedio de un ciclo, el CUM al cierre de un ciclo o la nota de una evaluación.
+-- "on delete set null": si se borra el ciclo o la evaluación, la meta (y su recompensa) sigue ahí hasta que la borres.
+alter table public.goals add column if not exists kind text not null default 'personal';
+alter table public.goals add column if not exists target_value numeric(4,2);
+alter table public.goals add column if not exists cycle_id uuid references public.academic_cycles (id) on delete set null;
+alter table public.goals add column if not exists evaluation_id uuid references public.evaluations (id) on delete set null;
+alter table public.goals drop constraint if exists goals_kind_check;
+alter table public.goals add constraint goals_kind_check
+  check (kind in ('personal', 'promedio_ciclo', 'cum', 'evaluacion'));
+alter table public.goals drop constraint if exists goals_target_value_check;
+alter table public.goals add constraint goals_target_value_check
+  check (target_value is null or (target_value >= 0 and target_value <= 10));
+alter table public.goals drop constraint if exists goals_academic_target_check;
+alter table public.goals add constraint goals_academic_target_check
+  check (kind = 'personal' or target_value is not null);
+create index if not exists goals_cycle_idx on public.goals (cycle_id);
+create index if not exists goals_evaluation_idx on public.goals (evaluation_id);
+
 -- ---------- Logros (certificados, diplomas, concursos, reconocimientos) ----------
 create table if not exists public.achievements (
   id                   uuid primary key default gen_random_uuid(),
@@ -474,6 +492,8 @@ create policy "goals_own" on public.goals
   with check (
     user_id = auth.uid()
     and (celebration_media_path is null or split_part(celebration_media_path, '/', 1) = auth.uid()::text)
+    and (cycle_id is null or exists (select 1 from public.academic_cycles c where c.id = cycle_id and c.user_id = auth.uid()))
+    and (evaluation_id is null or exists (select 1 from public.evaluations e where e.id = evaluation_id and e.user_id = auth.uid()))
   );
 
 drop policy if exists "achievements_own" on public.achievements;

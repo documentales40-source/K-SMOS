@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Cloud, HardDrive, LogOut } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { AcademicGoalsWatcher } from "@/components/goals/academic-goals-watcher";
 import { DataProvider, useData } from "@/components/providers/data-provider";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -148,6 +149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="relative mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-10 md:pt-8 lg:px-10">
           <DataErrorBanner />
           {children}
+          <AcademicGoalsWatcher />
         </main>
       </div>
       <BottomNav />

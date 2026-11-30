@@ -66,7 +66,12 @@ function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[
   }
   if (table === "goals") {
     const goal = row as TableRows["goals"];
-    return { ...goal, progress: Number(goal.progress), milestones: Array.isArray(goal.milestones) ? goal.milestones : [] } as TableRows[K];
+    return {
+      ...goal,
+      kind: goal.kind ?? "personal",
+      target_value: goal.target_value == null ? null : Number(goal.target_value),
+      progress: Number(goal.progress),
+      milestones: Array.isArray(goal.milestones) ? goal.milestones : [] } as TableRows[K];
   }
   if (table === "achievements") {
     const achievement = row as TableRows["achievements"];

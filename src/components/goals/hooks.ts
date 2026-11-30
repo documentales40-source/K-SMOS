@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useData } from "@/components/providers/data-provider";
-import { compareTarget } from "@/lib/goals";
-import { careerSummary, cycleSummary } from "@/lib/grades";
+import { academicGoalState, type AcademicGoalState } from "@/lib/goals";
+import type { Goal } from "@/lib/types";
 
 /** URL firmada (privada, temporal) de un archivo del bucket "achievements". */
 export function useSignedUrl(path: string | null) {
@@ -20,19 +20,12 @@ export function useSignedUrl(path: string | null) {
   return url;
 }
 
-/** Promedio del ciclo activo y CUM comparados con las metas del usuario. */
-export function useAcademicProgress() {
-  const { subjects, activeCycle, evaluationsBySubject, academicTarget } = useData();
-  const cycleAverage = activeCycle
-    ? cycleSummary(subjects.filter((s) => s.cycle_id === activeCycle.id), evaluationsBySubject).average
-    : null;
-  const career = careerSummary(subjects, evaluationsBySubject);
-  return {
-    activeCycle,
-    cycleAverage,
-    cum: career.average,
-    target: academicTarget,
-    cycle: compareTarget(cycleAverage, academicTarget?.target_cycle_average ?? null),
-    career: compareTarget(career.average, academicTarget?.target_cum ?? null),
-  };
+/** Estado de una meta académica calculado con las notas actuales. */
+export function useAcademicGoalState() {
+  const { cycles, subjects, evaluations } = useData();
+  return useCallback(
+    (goal: Pick<Goal, "kind" | "target_value" | "cycle_id" | "evaluation_id">): AcademicGoalState =>
+      academicGoalState(goal, { cycles, subjects, evaluations }),
+    [cycles, subjects, evaluations],
+  );
 }

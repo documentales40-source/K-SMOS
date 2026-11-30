@@ -6,24 +6,44 @@ import { useData } from "@/components/providers/data-provider";
 import { Button, IconButton } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
-import { GOAL_CATEGORIES, MEDIA_ACCEPT, mediaTypeFor, milestoneProgress, withGoalProgress } from "@/lib/goals";
-import type { Goal, GoalCategory, Milestone } from "@/lib/types";
+import {
+  ACADEMIC_KINDS,
+  academicGoalTitle,
+  GOAL_CATEGORIES,
+  GOAL_KINDS,
+  MEDIA_ACCEPT,
+  mediaTypeFor,
+  milestoneProgress,
+  withGoalProgress,
+} from "@/lib/goals";
+import { formatGrade } from "@/lib/grades";
+import { parseDecimal } from "@/lib/parse";
+import type { Goal, GoalCategory, GoalKind, Milestone } from "@/lib/types";
 import { fileProblem } from "./file-checks";
+import { useAcademicGoalState } from "./hooks";
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
 export function GoalForm({
   open,
   goal,
+  defaultKind,
   onClose,
   onCompleted,
 }: {
   open: boolean;
   goal: Goal | null;
+  defaultKind: GoalKind;
   onClose(): void;
   onCompleted(goal: Goal): void;
 }) {
-  const { createPersonalGoal, updatePersonalGoal, uploadAchievementFile, removeAchievementFile } = useData();
+  const { createPersonalGoal, updatePersonalGoal, uploadAchievementFile, removeAchievementFile, cycles, subjects, evaluationsBySubject, activeCycle } =
+    useData();
+  const stateFor = useAcademicGoalState();
+  const [kind, setKind] = useState<GoalKind>("personal");
+  const [targetValue, setTargetValue] = useState("");
+  const [cycleId, setCycleId] = useState("");
+  const [evaluationId, setEvaluationId] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<GoalCategory>("certificacion");
   const [description, setDescription] = useState("");
@@ -40,6 +60,10 @@ export function GoalForm({
 
   useEffect(() => {
     if (!open) return;
+    setKind(goal?.kind ?? defaultKind);
+    setTargetValue(goal?.target_value != null ? goal.target_value.toFixed(2) : "");
+    setCycleId(goal?.cycle_id ?? activeCycle?.id ?? cycles[0]?.id ?? "");
+    setEvaluationId(goal?.evaluation_id ?? "");
     setTitle(goal?.title ?? "");
     setCategory(goal?.category ?? "certificacion");
     setDescription(goal?.description ?? "");
@@ -52,9 +76,33 @@ export function GoalForm({
     setRemoveMedia(false);
     setFileError(null);
     setError(null);
+    // Solo al abrir: el ciclo activo puede cambiar mientras el formulario está abierto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal]);
 
+  useEffect(() => {
+    if (open && !goal && !cycleId && activeCycle) setCycleId(activeCycle.id);
+  }, [open, goal, cycleId, activeCycle]);
+
+  const academic = kind !== "personal";
   const auto = milestoneProgress(milestones);
+  const cycleName = (id: string) => cycles.find((c) => c.id === id)?.name ?? "";
+  const evaluationGroups = [...subjects]
+    .sort((a, b) => Number(b.cycle_id === activeCycle?.id) - Number(a.cycle_id === activeCycle?.id) || a.name.localeCompare(b.name))
+    .map((subject) => ({ subject, evaluations: evaluationsBySubject.get(subject.id) ?? [] }))
+    .filter((group) => group.evaluations.length > 0);
+  const evaluationLabel = (id: string) => {
+    for (const { subject, evaluations } of evaluationGroups) {
+      const evaluation = evaluations.find((e) => e.id === id);
+      if (evaluation) return `${evaluation.name} · ${subject.name}`;
+    }
+    return "";
+  };
+  const parsedTarget = parseDecimal(targetValue);
+  const validTarget = parsedTarget !== null && Number.isFinite(parsedTarget) && parsedTarget >= 0 && parsedTarget <= 10;
+  const preview = academic && validTarget
+    ? stateFor({ kind, target_value: parsedTarget, cycle_id: kind === "evaluacion" ? null : cycleId || null, evaluation_id: kind === "evaluacion" ? evaluationId || null : null })
+    : null;
 
   const addStep = () => {
     const value = step.trim();
@@ -65,7 +113,12 @@ export function GoalForm({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!title.trim()) return setError("Escribe el título de la meta.");
+    if (academic) {
+      if (!validTarget) return setError("La nota meta debe estar entre 0.00 y 10.00.");
+      if (kind === "evaluacion" ? !evaluationId : !cycleId) {
+        return setError(kind === "evaluacion" ? "Elige la evaluación." : "Elige el ciclo.");
+      }
+    } else if (!title.trim()) return setError("Escribe el título de la meta.");
     if (fileError) return setError(fileError);
     setBusy(true);
     setError(null);
@@ -73,18 +126,30 @@ export function GoalForm({
     try {
       const keepOld = !media && !removeMedia;
       if (media) uploaded = await uploadAchievementFile(media);
-      const values = withGoalProgress({
-        title: title.trim(),
-        category,
+      const target = academic ? Math.round((parsedTarget as number) * 100) / 100 : null;
+      const link = {
+        kind,
+        target_value: target,
+        cycle_id: academic && kind !== "evaluacion" ? cycleId : null,
+        evaluation_id: kind === "evaluacion" ? evaluationId : null,
+      };
+      const computed = academic ? stateFor(link) : withGoalProgress({ milestones: milestones.filter((m) => m.title.trim()), progress });
+      const values = {
+        ...link,
+        title:
+          title.trim() ||
+          academicGoalTitle(kind as Exclude<GoalKind, "personal">, target as number, kind === "evaluacion" ? evaluationLabel(evaluationId) : cycleName(cycleId)),
+        category: academic ? ("academico" as const) : category,
         description: description.trim() || null,
         motivation_note: note.trim() || null,
         target_date: targetDate || null,
-        progress,
-        milestones: milestones.filter((m) => m.title.trim()),
+        progress: computed.progress,
+        status: computed.status,
+        milestones: academic ? [] : milestones.filter((m) => m.title.trim()),
         celebration_media_url: null,
         celebration_media_path: keepOld ? (goal?.celebration_media_path ?? null) : uploaded,
         celebration_media_type: keepOld ? (goal?.celebration_media_type ?? null) : media ? mediaTypeFor(media) : null,
-      });
+      };
       const saved = goal ? await updatePersonalGoal(goal.id, values) : await createPersonalGoal(values);
       if (goal && !keepOld) await removeAchievementFile(goal.celebration_media_path);
       onClose();
@@ -102,7 +167,7 @@ export function GoalForm({
   return (
     <Modal
       open={open}
-      title={goal ? "Editar meta" : "Nueva meta"}
+      title={goal ? "Editar meta" : academic ? "Nueva meta académica" : "Nueva meta"}
       onClose={() => !busy && onClose()}
       footer={
         <>
@@ -112,10 +177,69 @@ export function GoalForm({
       }
     >
       <form id="goal-form" onSubmit={submit} className="space-y-4">
-        <Field label="Título" htmlFor="goal-title">
-          <Input id="goal-title" maxLength={160} placeholder="Certificación AWS Cloud Practitioner" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Field label="Tipo de meta" htmlFor="goal-kind">
+          <Select id="goal-kind" value={kind} onChange={(e) => setKind(e.target.value as GoalKind)}>
+            <option value="personal">{GOAL_KINDS.personal}</option>
+            {ACADEMIC_KINDS.map((value) => (
+              <option key={value} value={value}>{GOAL_KINDS[value]}</option>
+            ))}
+          </Select>
+        </Field>
+        {academic && (
+          <div className="space-y-4 rounded-xl border border-nebula/15 bg-deep/50 p-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nota meta" htmlFor="goal-target" hint="De 0.00 a 10.00.">
+                <Input id="goal-target" inputMode="decimal" placeholder="10.00" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} />
+              </Field>
+              {kind === "evaluacion" ? (
+                <Field label="Evaluación" htmlFor="goal-evaluation">
+                  <Select id="goal-evaluation" value={evaluationId} onChange={(e) => setEvaluationId(e.target.value)}>
+                    <option value="">Elige una evaluación</option>
+                    {evaluationGroups.map(({ subject, evaluations }) => (
+                      <optgroup key={subject.id} label={`${subject.name} · ${cycleName(subject.cycle_id)}`}>
+                        {evaluations.map((e) => (
+                          <option key={e.id} value={e.id}>{e.name}{e.grade !== null ? ` (nota ${formatGrade(e.grade)})` : ""}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="Ciclo" htmlFor="goal-cycle">
+                  <Select id="goal-cycle" value={cycleId} onChange={(e) => setCycleId(e.target.value)}>
+                    <option value="">Elige un ciclo</option>
+                    {cycles.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}{c.is_active ? " (activo)" : ""}</option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </div>
+            <p className="text-sm leading-relaxed text-fg/85">
+              {kind === "evaluacion"
+                ? "Se cumple cuando registres en Materias una nota igual o mayor a tu meta."
+                : kind === "cum"
+                  ? "Avanza a medida que se califica el ciclo. Se cumple si al terminar el ciclo tu CUM llega a la meta."
+                  : "Avanza a medida que se califica el ciclo. Se cumple si al terminar el ciclo tu promedio llega a la meta."}
+              {preview && !preview.missing && (
+                <span className="mt-1 block font-medium text-nebula">
+                  Ahora: {formatGrade(preview.current)} · {preview.progress}% de avance
+                </span>
+              )}
+            </p>
+          </div>
+        )}
+        <Field label={academic ? "Título (opcional)" : "Título"} htmlFor="goal-title" hint={academic ? "Si lo dejas vacío, se escribe solo." : undefined}>
+          <Input
+            id="goal-title"
+            maxLength={160}
+            placeholder={academic ? "Sacar 10 en el parcial de Cálculo" : "Certificación AWS Cloud Practitioner"}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
+          {!academic && (
           <Field label="Categoría" htmlFor="goal-category">
             <Select id="goal-category" value={category} onChange={(e) => setCategory(e.target.value as GoalCategory)}>
               {Object.entries(GOAL_CATEGORIES).map(([value, label]) => (
@@ -123,6 +247,7 @@ export function GoalForm({
               ))}
             </Select>
           </Field>
+          )}
           <Field label="Fecha objetivo (opcional)" htmlFor="goal-date">
             <Input id="goal-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </Field>
@@ -134,6 +259,8 @@ export function GoalForm({
           <Textarea id="goal-note" rows={2} maxLength={1000} placeholder="Hazlo por tu yo del futuro." value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
 
+        {!academic && (
+        <>
         <div className="space-y-2">
           <p className="text-sm font-medium text-fg/90">Sub-pasos (opcional)</p>
           {milestones.map((m, index) => (
@@ -192,6 +319,8 @@ export function GoalForm({
             className="w-full accent-[#39D4E2] disabled:opacity-50"
           />
         </Field>
+        </>
+        )}
 
         <Field label="Recompensa al cumplirla (opcional)" htmlFor="goal-media" hint="Audio MP3, WAV u OGG, o video MP4 o WEBM. Máximo 25 MB.">
           {currentMedia ? (

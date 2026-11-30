@@ -6,19 +6,20 @@ import { useData } from "@/components/providers/data-provider";
 import { cardClass, interactiveClass, ProgressBar } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatGrade } from "@/lib/grades";
-import { useAcademicProgress } from "./hooks";
+import { useAcademicGoalState } from "./hooks";
 
-/** Resumen para "Hoy": avance hacia la meta de promedio/CUM y metas activas. */
+/** Resumen para "Hoy": la meta académica más próxima y las metas personales activas. */
 export function GoalsSummaryCard({ className }: { className?: string }) {
   const { goals } = useData();
-  const progress = useAcademicProgress();
-  const active = goals.filter((g) => g.status === "en_progreso");
-  const completed = goals.length - active.length;
+  const stateFor = useAcademicGoalState();
+  const completed = goals.filter((g) => g.status === "completada").length;
+  const active = goals.filter((g) => g.status === "en_progreso" && g.kind === "personal");
   const activeAverage = active.length ? Math.round(active.reduce((sum, g) => sum + g.progress, 0) / active.length) : 0;
-  const useCycle = progress.cycle !== null;
-  const comparison = useCycle ? progress.cycle : progress.career;
-  const current = useCycle ? progress.cycleAverage : progress.cum;
-  const target = useCycle ? progress.target?.target_cycle_average : progress.target?.target_cum;
+  const academicGoals = goals
+    .filter((g) => g.kind !== "personal")
+    .sort((a, b) => (a.status === b.status ? b.created_at.localeCompare(a.created_at) : a.status === "en_progreso" ? -1 : 1));
+  const academic = academicGoals[0] ?? null;
+  const state = academic ? stateFor(academic) : null;
 
   return (
     <Link href="/logros-y-metas" className={cn(cardClass, interactiveClass, "block", className)}>
@@ -35,19 +36,19 @@ export function GoalsSummaryCard({ className }: { className?: string }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-deep/50 p-3">
-          <p className="text-xs text-muted">{useCycle ? "Meta del ciclo" : "Meta de CUM"}</p>
-          {comparison ? (
+          <p className="truncate text-xs text-muted">{academic ? academic.title : "Meta académica"}</p>
+          {academic && state ? (
             <>
               <p className="truncate text-xl font-bold tabular-nums text-fg">
-                {formatGrade(current)} <span className="text-sm font-medium text-muted">/ {formatGrade(target ?? null)}</span>
+                {formatGrade(state.current)} <span className="text-sm font-medium text-muted">/ {formatGrade(academic.target_value)}</span>
               </p>
-              <ProgressBar value={comparison.percent} className="mt-1.5 h-1.5" />
-              <p className={cn("mt-1 truncate text-xs", comparison.reached ? "font-medium text-nebula" : "text-muted")}>
-                {comparison.reached ? "¡Meta alcanzada!" : comparison.gap !== null ? `Faltan ${comparison.gap.toFixed(2)}` : "Aún sin notas"}
+              <ProgressBar value={academic.progress} className="mt-1.5 h-1.5" />
+              <p className={cn("mt-1 truncate text-xs", academic.status === "completada" ? "font-medium text-nebula" : "text-muted")}>
+                {academic.status === "completada" ? "¡Meta cumplida!" : `${academic.progress}% de avance`}
               </p>
             </>
           ) : (
-            <p className="mt-1 text-sm text-fg/80">Define tu meta de promedio</p>
+            <p className="mt-1 text-sm text-fg/80">Crea una meta de promedio, CUM o evaluación</p>
           )}
         </div>
         <div className="rounded-xl bg-deep/50 p-3">
