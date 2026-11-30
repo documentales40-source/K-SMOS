@@ -23,13 +23,16 @@ export async function GET(request: Request) {
     .select("id, user_id, endpoint, p256dh, auth, timezone");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const byUser = new Map<string, (StoredSubscription & { timezone: string })[]>();
+  // Un grupo por usuario y zona horaria: cada dispositivo recibe los días según su fecha local.
+  const groups = new Map<string, (StoredSubscription & { user_id: string; timezone: string })[]>();
   for (const subscription of subscriptions ?? []) {
-    byUser.set(subscription.user_id, [...(byUser.get(subscription.user_id) ?? []), subscription]);
+    const key = `${subscription.user_id}|${subscription.timezone}`;
+    groups.set(key, [...(groups.get(key) ?? []), subscription]);
   }
 
   let sent = 0;
-  for (const [userId, devices] of byUser) {
+  for (const devices of groups.values()) {
+    const userId = devices[0].user_id;
     const today = isoDateInZone(new Date(), safeTimeZone(devices[0].timezone));
     const days = [today, addDaysISO(today, 1)];
     const [evaluations, tasks] = await Promise.all([
@@ -57,5 +60,5 @@ export async function GET(request: Request) {
     const message = buildReminder(items, today);
     if (message) sent += await sendToSubscriptions(admin, devices, message);
   }
-  return NextResponse.json({ users: byUser.size, sent });
+  return NextResponse.json({ users: new Set((subscriptions ?? []).map((row) => row.user_id)).size, sent });
 }
