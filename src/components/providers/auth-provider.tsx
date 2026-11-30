@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { DEMO_USER_ID } from "@/lib/data/demo-repository";
+import { forgetThisDevice } from "@/lib/push-client";
 
 const DEMO_SESSION_KEY = "unihub-demo-session";
 
@@ -81,7 +82,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const supabase = getSupabase();
-    if (supabase) await supabase.auth.signOut();
+    if (supabase) {
+      await forgetThisDevice().catch(() => {});
+      await supabase.auth.signOut();
+    }
     localStorage.removeItem(DEMO_SESSION_KEY);
     setUser(null);
   }, []);

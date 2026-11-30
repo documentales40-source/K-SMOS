@@ -78,3 +78,12 @@ export async function sendTestReminder(subscription: PushSubscription): Promise<
   const { sent } = await api("/api/push/test", "POST", { endpoint: subscription.endpoint });
   return sent ?? 0;
 }
+
+/** Al cerrar sesión, este dispositivo deja de recibir los avisos de la cuenta. */
+export async function forgetThisDevice(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+  const subscription = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (!subscription) return;
+  await api("/api/push/subscribe", "DELETE", { endpoint: subscription.endpoint }).catch(() => {});
+  await subscription.unsubscribe();
+}
