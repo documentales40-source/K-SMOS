@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, CheckSquare, FolderOpen, Home, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, CheckSquare, FolderOpen, Home, Trophy, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/tareas", label: "Tracker de Tareas", shortLabel: "Tareas", icon: CheckSquare },
   { href: "/recursos", label: "Banco de Recursos", shortLabel: "Recursos", icon: FolderOpen },
   { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet },
+  { href: "/logros-y-metas", label: "Logros y Metas", shortLabel: "Logros", icon: Trophy },
 ];
 
 export function isActivePath(pathname: string, href: string) {

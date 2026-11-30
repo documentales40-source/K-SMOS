@@ -16,6 +16,9 @@ const empty = (): Snapshot => ({
   transactions: [],
   budgets: [],
   savingsGoals: [],
+  academicTargets: [],
+  goals: [],
+  achievements: [],
 });
 
 const KEY_BY_TABLE = {
@@ -27,6 +30,9 @@ const KEY_BY_TABLE = {
   transactions: "transactions",
   budgets: "budgets",
   savings_goals: "savingsGoals",
+  academic_targets: "academicTargets",
+  goals: "goals",
+  achievements: "achievements",
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 // Datos demo guardados antes usaban "credits" (decimal opcional).
@@ -44,6 +50,7 @@ function read(): Snapshot {
     if (!raw) return empty();
     const snapshot: Snapshot = { ...empty(), ...JSON.parse(raw) };
     snapshot.subjects = snapshot.subjects.map(withUV);
+    snapshot.goals = snapshot.goals.map((goal) => ({ ...goal, kind: goal.kind ?? "personal", target_value: goal.target_value ?? null, cycle_id: goal.cycle_id ?? null, evaluation_id: goal.evaluation_id ?? null }));
     return snapshot;
   } catch {
     return empty();
@@ -60,6 +67,15 @@ const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
   resources: { subject_id: null, file_url: null, storage_path: null, file_name: null, file_size: null, mime_type: null, tags: [] },
   transactions: { description: null },
   savings_goals: { current_amount: 0, deadline: null },
+  academic_targets: { target_cycle_average: null, target_cum: null, goals_background_url: null, goals_background_path: null },
+  goals: {
+    category: "otro", kind: "personal", target_value: null, cycle_id: null, evaluation_id: null, description: null, motivation_note: null, target_date: null, progress: 0, status: "en_progreso",
+    milestones: [], celebration_media_url: null, celebration_media_path: null, celebration_media_type: null,
+  },
+  achievements: {
+    issuer: null, issue_date: null, category: "certificado", file_url: null, storage_path: null, file_name: null,
+    file_size: null, mime_type: null, notes: null, is_featured: false, trophy_image_url: null, trophy_storage_path: null,
+  },
 };
 
 /** Igual que el trigger de Supabase: el estado de la tarea sigue al avance. */

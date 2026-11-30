@@ -373,6 +373,180 @@ begin
 end;
 $$;
 
+-- =========================================================
+-- Logros y Metas
+-- =========================================================
+
+-- ---------- Metas de promedio y fondo personalizado (una fila por usuario) ----------
+create table if not exists public.academic_targets (
+  id                     uuid primary key default gen_random_uuid(),
+  user_id                uuid not null unique default auth.uid() references auth.users (id) on delete cascade,
+  target_cycle_average   numeric(4,2) check (target_cycle_average is null or (target_cycle_average >= 0 and target_cycle_average <= 10)),
+  target_cum             numeric(4,2) check (target_cum is null or (target_cum >= 0 and target_cum <= 10)),
+  goals_background_url   text,
+  goals_background_path  text,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz not null default now()
+);
+
+-- ---------- Metas personales ----------
+create table if not exists public.goals (
+  id                      uuid primary key default gen_random_uuid(),
+  user_id                 uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  title                   text not null check (char_length(title) between 1 and 160),
+  category                text not null default 'otro' check (category in ('certificacion', 'diplomado', 'concurso', 'academico', 'otro')),
+  description             text check (description is null or char_length(description) <= 2000),
+  motivation_note         text check (motivation_note is null or char_length(motivation_note) <= 1000),
+  target_date             date,
+  progress                smallint not null default 0 check (progress between 0 and 100),
+  status                  text not null default 'en_progreso' check (status in ('en_progreso', 'completada')),
+  milestones              jsonb not null default '[]'::jsonb check (jsonb_typeof(milestones) = 'array'),
+  celebration_media_url   text,
+  celebration_media_path  text,
+  celebration_media_type  text check (celebration_media_type is null or celebration_media_type in ('audio', 'video')),
+  created_at              timestamptz not null default now()
+);
+create index if not exists goals_user_idx on public.goals (user_id);
+
+-- Metas académicas: avanzan solas con el promedio de un ciclo, el CUM al cierre de un ciclo o la nota de una evaluación.
+-- "on delete set null": si se borra el ciclo o la evaluación, la meta (y su recompensa) sigue ahí hasta que la borres.
+alter table public.goals add column if not exists kind text not null default 'personal';
+alter table public.goals add column if not exists target_value numeric(4,2);
+alter table public.goals add column if not exists cycle_id uuid references public.academic_cycles (id) on delete set null;
+alter table public.goals add column if not exists evaluation_id uuid references public.evaluations (id) on delete set null;
+alter table public.goals drop constraint if exists goals_kind_check;
+alter table public.goals add constraint goals_kind_check
+  check (kind in ('personal', 'promedio_ciclo', 'cum', 'evaluacion'));
+alter table public.goals drop constraint if exists goals_target_value_check;
+alter table public.goals add constraint goals_target_value_check
+  check (target_value is null or (target_value >= 0 and target_value <= 10));
+alter table public.goals drop constraint if exists goals_academic_target_check;
+alter table public.goals add constraint goals_academic_target_check
+  check (kind = 'personal' or target_value is not null);
+create index if not exists goals_cycle_idx on public.goals (cycle_id);
+create index if not exists goals_evaluation_idx on public.goals (evaluation_id);
+
+-- ---------- Logros (certificados, diplomas, concursos, reconocimientos) ----------
+create table if not exists public.achievements (
+  id                   uuid primary key default gen_random_uuid(),
+  user_id              uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  title                text not null check (char_length(title) between 1 and 200),
+  issuer               text check (issuer is null or char_length(issuer) <= 200),
+  issue_date           date,
+  category             text not null default 'certificado' check (category in ('certificado', 'diploma', 'concurso', 'reconocimiento')),
+  file_url             text,
+  storage_path         text,
+  file_name            text,
+  file_size            bigint check (file_size is null or file_size >= 0),
+  mime_type            text,
+  notes                text check (notes is null or char_length(notes) <= 2000),
+  is_featured          boolean not null default false,
+  trophy_image_url     text,
+  trophy_storage_path  text,
+  created_at           timestamptz not null default now()
+);
+create index if not exists achievements_user_idx on public.achievements (user_id);
+
+-- Máximo 3 logros destacados en la vitrina.
+create or replace function public.limit_featured_achievements()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.is_featured and (
+    select count(*) from public.achievements
+    where user_id = new.user_id and is_featured and id <> new.id
+  ) >= 3 then
+    raise exception 'achievements_featured_limit';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists achievements_featured_limit on public.achievements;
+create trigger achievements_featured_limit
+  before insert or update of is_featured on public.achievements
+  for each row execute function public.limit_featured_achievements();
+
+-- Las rutas de archivos siempre deben estar en la carpeta del usuario.
+revoke all on public.academic_targets, public.goals, public.achievements from anon;
+grant select, insert, update, delete on public.academic_targets, public.goals, public.achievements to authenticated;
+
+alter table public.academic_targets enable row level security;
+alter table public.goals            enable row level security;
+alter table public.achievements     enable row level security;
+
+drop policy if exists "academic_targets_own" on public.academic_targets;
+create policy "academic_targets_own" on public.academic_targets
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and (goals_background_path is null or split_part(goals_background_path, '/', 1) = auth.uid()::text)
+  );
+
+drop policy if exists "goals_own" on public.goals;
+create policy "goals_own" on public.goals
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and (celebration_media_path is null or split_part(celebration_media_path, '/', 1) = auth.uid()::text)
+    and (cycle_id is null or exists (select 1 from public.academic_cycles c where c.id = cycle_id and c.user_id = auth.uid()))
+    and (evaluation_id is null or exists (select 1 from public.evaluations e where e.id = evaluation_id and e.user_id = auth.uid()))
+  );
+
+drop policy if exists "achievements_own" on public.achievements;
+create policy "achievements_own" on public.achievements
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and (storage_path is null or split_part(storage_path, '/', 1) = auth.uid()::text)
+    and (trophy_storage_path is null or split_part(trophy_storage_path, '/', 1) = auth.uid()::text)
+  );
+
+-- ---------- Storage: bucket privado "achievements" (25 MB por archivo) ----------
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('achievements', 'achievements', false, 26214400)
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
+
+drop policy if exists "achievements_files_select" on storage.objects;
+create policy "achievements_files_select" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'achievements' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "achievements_files_insert" on storage.objects;
+create policy "achievements_files_insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'achievements' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "achievements_files_update" on storage.objects;
+create policy "achievements_files_update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'achievements' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'achievements' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "achievements_files_delete" on storage.objects;
+create policy "achievements_files_delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'achievements' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------- Tiempo real ----------
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['academic_targets', 'goals', 'achievements'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
 -- =====================================================================
 -- Recordatorios (notificaciones push)
 -- Dispositivos donde el usuario activó los avisos. Solo el servidor

@@ -116,3 +116,75 @@ export interface SavingsGoal {
 export type NewTransaction = Pick<Transaction, "type" | "amount" | "category" | "description" | "date">;
 export type NewBudget = Pick<Budget, "category" | "monthly_limit" | "month">;
 export type NewSavingsGoal = Pick<SavingsGoal, "title" | "target_amount" | "current_amount" | "deadline">;
+
+export interface AcademicTarget {
+  id: string;
+  user_id: string;
+  target_cycle_average: number | null;
+  target_cum: number | null;
+  goals_background_url: string | null;
+  /** Ruta en el bucket "achievements" de la imagen de fondo de Logros y Metas. */
+  goals_background_path: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type GoalCategory = "certificacion" | "diplomado" | "concurso" | "academico" | "otro";
+export type GoalStatus = "en_progreso" | "completada";
+/** personal: avance manual o por sub-pasos; el resto avanza solo con las notas. */
+export type GoalKind = "personal" | "promedio_ciclo" | "cum" | "evaluacion";
+export type MediaType = "audio" | "video";
+
+export interface Milestone {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface Goal {
+  id: string;
+  user_id: string;
+  title: string;
+  category: GoalCategory;
+  kind: GoalKind;
+  /** Nota meta (0-10) de las metas académicas. */
+  target_value: number | null;
+  cycle_id: string | null;
+  evaluation_id: string | null;
+  description: string | null;
+  motivation_note: string | null;
+  target_date: string | null;
+  /** Avance manual (0-100); si hay sub-pasos se calcula con ellos. */
+  progress: number;
+  status: GoalStatus;
+  milestones: Milestone[];
+  celebration_media_url: string | null;
+  celebration_media_path: string | null;
+  celebration_media_type: MediaType | null;
+  created_at: string;
+}
+
+export type AchievementCategory = "certificado" | "diploma" | "concurso" | "reconocimiento";
+
+export interface Achievement {
+  id: string;
+  user_id: string;
+  title: string;
+  issuer: string | null;
+  issue_date: string | null;
+  category: AchievementCategory;
+  file_url: string | null;
+  storage_path: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  mime_type: string | null;
+  notes: string | null;
+  is_featured: boolean;
+  trophy_image_url: string | null;
+  trophy_storage_path: string | null;
+  created_at: string;
+}
+
+export type NewAcademicTarget = Omit<AcademicTarget, "id" | "user_id" | "created_at">;
+export type NewGoal = Omit<Goal, "id" | "user_id" | "created_at">;
+export type NewAchievement = Omit<Achievement, "id" | "user_id" | "created_at">;

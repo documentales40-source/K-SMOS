@@ -1,4 +1,8 @@
-import type { AcademicCycle, Budget, Evaluation, Resource, SavingsGoal, Subject, Task, Transaction } from "../types";
+import type {
+  AcademicCycle, AcademicTarget, Achievement, Budget, Evaluation, Goal, Resource, SavingsGoal, Subject, Task, Transaction,
+} from "../types";
+
+export type Bucket = "resources" | "achievements";
 
 export interface Snapshot {
   cycles: AcademicCycle[];
@@ -9,6 +13,9 @@ export interface Snapshot {
   transactions: Transaction[];
   budgets: Budget[];
   savingsGoals: SavingsGoal[];
+  academicTargets: AcademicTarget[];
+  goals: Goal[];
+  achievements: Achievement[];
 }
 
 export interface TableRows {
@@ -20,6 +27,9 @@ export interface TableRows {
   transactions: Transaction;
   budgets: Budget;
   savings_goals: SavingsGoal;
+  academic_targets: AcademicTarget;
+  goals: Goal;
+  achievements: Achievement;
 }
 
 export type TableName = keyof TableRows;
@@ -35,10 +45,10 @@ export interface Repository {
   /** Suma (o resta, si es negativo) un monto a una meta de ahorro de forma atómica. */
   addToGoal(id: string, delta: number): Promise<SavingsGoal>;
   /** Sube un archivo al bucket privado y devuelve su ruta "<user_id>/...". */
-  uploadFile(file: File): Promise<string>;
+  uploadFile(file: File, bucket?: Bucket): Promise<string>;
   /** URL temporal para abrir (o descargar, si se pasa el nombre) un archivo propio. */
-  fileUrl(path: string, downloadName?: string): Promise<string>;
-  removeFile(path: string): Promise<void>;
+  fileUrl(path: string, downloadName?: string, bucket?: Bucket): Promise<string>;
+  removeFile(path: string, bucket?: Bucket): Promise<void>;
   /** Avisa cuando los datos cambian en otro dispositivo o pestaña. */
   subscribe(onChange: () => void): () => void;
 }
@@ -58,6 +68,12 @@ export function friendlyError(error: unknown): string {
   }
   if (/savings_goals_current_amount_check/.test(message)) {
     return "No puedes retirar más de lo ahorrado en la meta.";
+  }
+  if (/achievements_featured_limit/.test(message)) {
+    return "Solo puedes destacar 3 logros. Quita la estrella de otro primero.";
+  }
+  if (/exceeded the maximum allowed size|Payload too large/i.test(message)) {
+    return "El archivo es demasiado grande (máximo 25 MB).";
   }
   return message;
 }

@@ -9,6 +9,12 @@ import { friendlyError, type Repository, type Snapshot, type TableRows } from "@
 import { SAMPLE_BUDGETS, SAMPLE_CYCLE_NAME, SAMPLE_GOALS, SAMPLE_PAST_CYCLE_NAME, SAMPLE_PAST_SUBJECTS, SAMPLE_RESOURCES, SAMPLE_SUBJECTS, SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
 import type {
   AcademicCycle,
+  AcademicTarget,
+  Achievement,
+  Goal,
+  NewAcademicTarget,
+  NewAchievement,
+  NewGoal,
   Budget,
   Evaluation,
   NewBudget,
@@ -69,10 +75,31 @@ interface DataContextValue extends Snapshot {
   /** Abona (o retira, con monto negativo) a una meta de ahorro. */
   addToGoal(id: string, delta: number): Promise<void>;
   loadSampleData(): Promise<void>;
+  academicTarget: AcademicTarget | null;
+  saveAcademicTarget(values: Partial<NewAcademicTarget>): Promise<void>;
+  createPersonalGoal(values: Partial<NewGoal>): Promise<Goal>;
+  updatePersonalGoal(id: string, values: Partial<NewGoal>): Promise<Goal>;
+  /** Borra la meta y su audio/video de celebración. */
+  deletePersonalGoal(goal: Goal): Promise<void>;
+  createAchievement(values: Partial<NewAchievement>): Promise<Achievement>;
+  updateAchievement(id: string, values: Partial<NewAchievement>): Promise<void>;
+  /** Borra el logro, su constancia y su trofeo personalizado. */
+  deleteAchievement(achievement: Achievement): Promise<void>;
+  /** Archivos del bucket privado "achievements" (constancias, fondo, celebraciones, trofeos). */
+  uploadAchievementFile(file: File): Promise<string>;
+  achievementFileUrl(path: string, downloadName?: string): Promise<string>;
+  removeAchievementFile(path: string | null): Promise<void>;
 }
 
-type FinanceTable = "transactions" | "budgets" | "savings_goals";
-const FINANCE_KEYS = { transactions: "transactions", budgets: "budgets", savings_goals: "savingsGoals" } as const;
+type FinanceTable = "transactions" | "budgets" | "savings_goals" | "academic_targets" | "goals" | "achievements";
+const FINANCE_KEYS = {
+  transactions: "transactions",
+  budgets: "budgets",
+  savings_goals: "savingsGoals",
+  academic_targets: "academicTargets",
+  goals: "goals",
+  achievements: "achievements",
+} as const;
 
 const DataContext = createContext<DataContextValue | null>(null);
 
@@ -85,6 +112,9 @@ const EMPTY: Snapshot = {
   transactions: [],
   budgets: [],
   savingsGoals: [],
+  academicTargets: [],
+  goals: [],
+  achievements: [],
 };
 
 const detachSubjects = <T extends { subject_id: string | null }>(rows: T[], subjectIds: Set<string>): T[] =>
@@ -306,6 +336,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const row = await run((repo) => repo.update(table, id, values));
     const key = FINANCE_KEYS[table];
     setSnapshot((s) => ({ ...s, [key]: (s[key] as TableRows[K][]).map((r) => (r.id === id ? row : r)) }));
+    return row;
   }, [run]);
 
   const removeRow = useCallback(async (table: FinanceTable, id: string) => {
@@ -327,6 +358,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const goal = await run((repo) => repo.addToGoal(id, delta));
     setSnapshot((s) => ({ ...s, savingsGoals: s.savingsGoals.map((g) => (g.id === id ? goal : g)) }));
   }, [run]);
+
+  const academicTarget = snapshot.academicTargets[0] ?? null;
+
+  const saveAcademicTarget = useCallback(async (values: Partial<NewAcademicTarget>) => {
+    const patch = { ...values, updated_at: new Date().toISOString() };
+    if (academicTarget) await updateRow("academic_targets", academicTarget.id, patch);
+    else await insertRow("academic_targets", patch);
+  }, [academicTarget, insertRow, updateRow]);
+
+  const removeAchievementFile = useCallback(async (path: string | null) => {
+    if (path) await repoRef.current?.removeFile(path, "achievements").catch(() => undefined);
+  }, []);
+
+  const deletePersonalGoal = useCallback(async (goal: Goal) => {
+    await removeRow("goals", goal.id);
+    await removeAchievementFile(goal.celebration_media_path);
+  }, [removeRow, removeAchievementFile]);
+
+  const deleteAchievement = useCallback(async (achievement: Achievement) => {
+    await removeRow("achievements", achievement.id);
+    await removeAchievementFile(achievement.storage_path);
+    await removeAchievementFile(achievement.trophy_storage_path);
+  }, [removeRow, removeAchievementFile]);
+
+  const uploadAchievementFile = useCallback((file: File) => run((repo) => repo.uploadFile(file, "achievements")), [run]);
+  const achievementFileUrl = useCallback(
+    (path: string, downloadName?: string) => run((repo) => repo.fileUrl(path, downloadName, "achievements")),
+    [run],
+  );
 
   const loadSampleData = useCallback(async () => {
     const pastCycle = await createCycle(SAMPLE_PAST_CYCLE_NAME, false);
@@ -393,22 +453,34 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       deleteResource,
       resourceFileUrl,
       createTransaction: (values) => insertRow("transactions", values),
-      updateTransaction: (id, values) => updateRow("transactions", id, values),
+      updateTransaction: async (id, values) => void (await updateRow("transactions", id, values)),
       deleteTransaction: (id) => removeRow("transactions", id),
       createBudget: (values) => insertRow("budgets", values),
-      updateBudget: (id, values) => updateRow("budgets", id, values),
+      updateBudget: async (id, values) => void (await updateRow("budgets", id, values)),
       deleteBudget: (id) => removeRow("budgets", id),
       copyBudgets,
       createGoal: (values) => insertRow("savings_goals", values),
-      updateGoal: (id, values) => updateRow("savings_goals", id, values),
+      updateGoal: async (id, values) => void (await updateRow("savings_goals", id, values)),
       deleteGoal: (id) => removeRow("savings_goals", id),
       addToGoal,
       loadSampleData,
+      academicTarget,
+      saveAcademicTarget,
+      createPersonalGoal: (values) => insertRow("goals", values),
+      updatePersonalGoal: (id, values) => updateRow("goals", id, values),
+      deletePersonalGoal,
+      createAchievement: (values) => insertRow("achievements", values),
+      updateAchievement: async (id, values) => void (await updateRow("achievements", id, values)),
+      deleteAchievement,
+      uploadAchievementFile,
+      achievementFileUrl,
+      removeAchievementFile,
     };
   }, [snapshot, loading, error, refresh, createCycle, renameCycle, deleteCycle, setActiveCycle,
     createSubject, updateSubject, deleteSubject, createEvaluation, updateEvaluation, deleteEvaluation,
     createTask, updateTask, deleteTask, createResource, updateResource, deleteResource, resourceFileUrl,
-    insertRow, updateRow, removeRow, copyBudgets, addToGoal, loadSampleData]);
+    insertRow, updateRow, removeRow, copyBudgets, addToGoal, loadSampleData, academicTarget, saveAcademicTarget,
+    deletePersonalGoal, deleteAchievement, uploadAchievementFile, achievementFileUrl, removeAchievementFile]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

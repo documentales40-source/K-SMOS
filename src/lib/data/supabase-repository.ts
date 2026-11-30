@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeFileName } from "../resources";
-import type { Repository, Snapshot, TableName, TableRows } from "./repository";
+import type { Bucket, Repository, Snapshot, TableName, TableRows } from "./repository";
 
 const TABLES: TableName[] = [
   "academic_cycles",
@@ -11,8 +11,10 @@ const TABLES: TableName[] = [
   "transactions",
   "budgets",
   "savings_goals",
+  "academic_targets",
+  "goals",
+  "achievements",
 ];
-const BUCKET = "resources";
 const SIGNED_URL_SECONDS = 60 * 10;
 
 function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[K] {
@@ -57,6 +59,24 @@ function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[
     const goal = row as TableRows["savings_goals"];
     return { ...goal, target_amount: Number(goal.target_amount), current_amount: Number(goal.current_amount) } as TableRows[K];
   }
+  if (table === "academic_targets") {
+    const target = row as TableRows["academic_targets"];
+    const num = (value: number | null) => (value === null ? null : Number(value));
+    return { ...target, target_cycle_average: num(target.target_cycle_average), target_cum: num(target.target_cum) } as TableRows[K];
+  }
+  if (table === "goals") {
+    const goal = row as TableRows["goals"];
+    return {
+      ...goal,
+      kind: goal.kind ?? "personal",
+      target_value: goal.target_value == null ? null : Number(goal.target_value),
+      progress: Number(goal.progress),
+      milestones: Array.isArray(goal.milestones) ? goal.milestones : [] } as TableRows[K];
+  }
+  if (table === "achievements") {
+    const achievement = row as TableRows["achievements"];
+    return { ...achievement, file_size: achievement.file_size === null ? null : Number(achievement.file_size) } as TableRows[K];
+  }
   return row;
 }
 
@@ -81,7 +101,7 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
   const knownIds = new Set<string>();
   return {
     async loadAll(): Promise<Snapshot> {
-      const [cycles, subjects, evaluations, tasks, resources, transactions, budgets, savingsGoals] = await Promise.all([
+      const [cycles, subjects, evaluations, tasks, resources, transactions, budgets, savingsGoals, academicTargets, goals, achievements] = await Promise.all([
         selectAll(client, "academic_cycles"),
         selectAll(client, "subjects"),
         selectAll(client, "evaluations"),
@@ -90,10 +110,14 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
         selectAll(client, "transactions"),
         selectAll(client, "budgets"),
         selectAll(client, "savings_goals"),
+        selectAll(client, "academic_targets"),
+        selectAll(client, "goals"),
+        selectAll(client, "achievements"),
       ]);
       knownIds.clear();
       for (const row of [
         ...cycles, ...subjects, ...evaluations, ...tasks, ...resources, ...transactions, ...budgets, ...savingsGoals,
+        ...academicTargets, ...goals, ...achievements,
       ]) knownIds.add(row.id);
       return {
         cycles,
@@ -104,6 +128,9 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
         transactions: transactions.map((row) => normalize("transactions", row)),
         budgets: budgets.map((row) => normalize("budgets", row)),
         savingsGoals: savingsGoals.map((row) => normalize("savings_goals", row)),
+        academicTargets: academicTargets.map((row) => normalize("academic_targets", row)),
+        goals: goals.map((row) => normalize("goals", row)),
+        achievements: achievements.map((row) => normalize("achievements", row)),
       };
     },
 
@@ -135,9 +162,9 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
       return normalize("savings_goals", data as TableRows["savings_goals"]);
     },
 
-    async uploadFile(file) {
+    async uploadFile(file, bucket: Bucket = "resources") {
       const path = `${userId}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
-      const { error } = await client.storage.from(BUCKET).upload(path, file, {
+      const { error } = await client.storage.from(bucket).upload(path, file, {
         contentType: file.type || undefined,
         upsert: false,
       });
@@ -145,8 +172,8 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
       return path;
     },
 
-    async fileUrl(path, downloadName) {
-      const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS);
+    async fileUrl(path, downloadName, bucket: Bucket = "resources") {
+      const { data, error } = await client.storage.from(bucket).createSignedUrl(path, SIGNED_URL_SECONDS);
       if (error) throw error;
       // El SDK codifica dos veces la opción `download` (Guía.pdf → Gu%C3%ADa.pdf), así que se agrega aquí.
       return downloadName
@@ -154,8 +181,8 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
         : data.signedUrl;
     },
 
-    async removeFile(path) {
-      const { error } = await client.storage.from(BUCKET).remove([path]);
+    async removeFile(path, bucket: Bucket = "resources") {
+      const { error } = await client.storage.from(bucket).remove([path]);
       if (error) throw error;
     },
 

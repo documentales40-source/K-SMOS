@@ -13,6 +13,7 @@ import { PriorityTasksCard } from "@/components/tasks/priority-tasks-card";
 import { Card, EmptyState, PageHeader, ProgressBar } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { FinanceSummaryCard } from "@/components/finance/finance-summary-card";
+import { GoalsSummaryCard } from "@/components/goals/goals-summary-card";
 import { cn } from "@/lib/cn";
 import { formatLongDate, parseISODate, relativeDays, daysUntil, toISODate } from "@/lib/dates";
 import { careerSummary, cycleSummary, formatGrade, subjectGrade, subjectStats } from "@/lib/grades";
@@ -93,6 +94,7 @@ export function DashboardView() {
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <PriorityTasksCard now={now} />
           <FinanceSummaryCard now={now} />
+          <GoalsSummaryCard className="lg:col-span-2" />
         </div>
       </>
     );
@@ -184,7 +186,9 @@ export function DashboardView() {
 
         <PriorityTasksCard now={now} />
 
-        <FinanceSummaryCard now={now} className="lg:col-span-2" />
+        <FinanceSummaryCard now={now} />
+
+        <GoalsSummaryCard />
 
         <Card className="lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
