@@ -7,6 +7,7 @@ import { CycleManager, CycleSwitcher } from "@/components/academics/cycle-manage
 import { EvaluationForm } from "@/components/academics/evaluation-form";
 import { EvaluationItem } from "@/components/academics/evaluation-item";
 import { NoActiveCycle } from "@/components/academics/no-cycle";
+import { RemindersButton } from "@/components/pwa/reminders-button";
 import { PageLoader } from "@/components/academics/page-loader";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
@@ -83,7 +84,9 @@ export function CalendarView() {
         title="Calendario"
         subtitle={<CycleSwitcher onOpen={() => setManagerOpen(true)} />}
         actions={
-          activeCycle && (
+          <>
+            <RemindersButton />
+            {activeCycle && (
             <>
               <div className="inline-flex rounded-xl border border-nebula/15 bg-abyss/60 p-1">
                 {([
@@ -108,7 +111,8 @@ export function CalendarView() {
                 <Plus className="size-4" /> Evaluación
               </Button>
             </>
-          )
+            )}
+          </>
         }
       />
 
