@@ -91,7 +91,7 @@ function BottomNav() {
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-nebula/15 bg-abyss/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="grid grid-cols-6">
+      <ul className="grid grid-cols-7">
         {NAV_ITEMS.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
@@ -100,11 +100,11 @@ function BottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 px-0.5 py-2 text-[11px] font-medium transition-colors",
+                  "flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium tracking-tight transition-colors",
                   active ? "text-pulse" : "text-fg/70 [&_svg]:text-nebula/80",
                 )}
               >
-                <span className={cn("rounded-full px-3 py-1 transition-colors", active && "bg-pulse/15 shadow-[0_0_14px_-4px_rgba(255,61,142,0.6)]")}>
+                <span className={cn("rounded-full px-2.5 py-1 transition-colors", active && "bg-pulse/15 shadow-[0_0_14px_-4px_rgba(255,61,142,0.6)]")}>
                   <item.icon className="size-5" />
                 </span>
                 <span className="w-full truncate text-center">{item.shortLabel}</span>

@@ -1,6 +1,6 @@
 // Service worker de KÓSMOS: permite instalar la app y abrirla sin conexión.
-const CACHE = "kosmos-v1";
-const PAGES = ["/", "/login", "/materias", "/calendario", "/tareas", "/recursos", "/finanzas"];
+const CACHE = "kosmos-v2";
+const PAGES = ["/", "/login", "/materias", "/calendario", "/tareas", "/recursos", "/finanzas", "/logros-y-metas"];
 const OFFLINE_URLS = [...PAGES, "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/brand/kosmos-mark.webp"];
 
 self.addEventListener("install", (event) => {
