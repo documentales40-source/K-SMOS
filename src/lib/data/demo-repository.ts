@@ -50,6 +50,7 @@ function read(): Snapshot {
     if (!raw) return empty();
     const snapshot: Snapshot = { ...empty(), ...JSON.parse(raw) };
     snapshot.subjects = snapshot.subjects.map(withUV);
+    snapshot.goals = snapshot.goals.map((goal) => ({ ...goal, kind: goal.kind ?? "personal", target_value: goal.target_value ?? null, cycle_id: goal.cycle_id ?? null, evaluation_id: goal.evaluation_id ?? null }));
     return snapshot;
   } catch {
     return empty();
