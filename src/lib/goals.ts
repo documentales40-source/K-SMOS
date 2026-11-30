@@ -159,7 +159,12 @@ export function academicGoalState(
   }
   const cycleSubjects = data.subjects.filter((s) => s.cycle_id === cycle.id);
   const graded = cycleGradedPercent(cycleSubjects, bySubject);
-  const current = goal.kind === "cum" ? careerSummary(data.subjects, bySubject).average : cycleSummary(cycleSubjects, bySubject).average;
+  // El CUM de un ciclo solo cuenta ese ciclo y los anteriores, en el orden del historial.
+  const upToCycle = new Set(data.cycles.filter((c) => c.created_at <= cycle.created_at).map((c) => c.id));
+  const current =
+    goal.kind === "cum"
+      ? careerSummary(data.subjects.filter((s) => upToCycle.has(s.cycle_id)), bySubject).average
+      : cycleSummary(cycleSubjects, bySubject).average;
   return result(current, cycleSubjects.length > 0 && graded >= 100, graded);
 }
 

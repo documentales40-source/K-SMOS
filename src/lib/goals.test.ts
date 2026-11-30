@@ -72,9 +72,15 @@ describe("metas académicas", () => {
     );
   });
 
-  it("la meta de CUM usa todas las materias y una materia con nota final cuenta completa", () => {
+  it("la meta de CUM usa el ciclo y los anteriores; una materia con nota final cuenta completa", () => {
+    const cycles = [
+      { ...cycle, id: "c0", name: "Ciclo 2", is_active: false, created_at: "2026-01-01" },
+      { ...cycle, created_at: "2026-06-01" },
+      { ...cycle, id: "c2", name: "Ciclo 4", is_active: false, created_at: "2026-12-01" },
+    ];
     const past = { ...subject("p1", 4, 7), cycle_id: "c0" };
-    const data = { cycles: [cycle], subjects: [past, subject("s1", 4, 9)], evaluations: [] };
+    const later = { ...subject("l1", 4, 2), cycle_id: "c2" };
+    const data = { cycles, subjects: [past, subject("s1", 4, 9), later], evaluations: [] };
     const goal = { kind: "cum" as const, target_value: 8, cycle_id: "c1", evaluation_id: null };
     expect(academicGoalState(goal, data)).toEqual(expect.objectContaining({ current: 8, status: "completada" }));
     expect(academicGoalTitle("cum", 8, "Ciclo 3")).toBe("CUM de 8.00 al cerrar Ciclo 3");
