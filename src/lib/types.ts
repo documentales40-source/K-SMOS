@@ -188,3 +188,21 @@ export interface Achievement {
 export type NewAcademicTarget = Omit<AcademicTarget, "id" | "user_id" | "created_at">;
 export type NewGoal = Omit<Goal, "id" | "user_id" | "created_at">;
 export type NewAchievement = Omit<Achievement, "id" | "user_id" | "created_at">;
+
+export type CalendarEventKind = "reunion" | "fiesta" | "cumpleanos" | "personal" | "importante" | "otro";
+
+/** Evento propio del calendario (no ligado a una materia). */
+export interface CalendarEvent {
+  id: string;
+  user_id: string;
+  title: string;
+  kind: CalendarEventKind;
+  date: string;
+  /** "HH:MM" o null si dura todo el día. */
+  start_time: string | null;
+  location: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export type NewCalendarEvent = Pick<CalendarEvent, "title" | "kind" | "date" | "start_time" | "location" | "notes">;

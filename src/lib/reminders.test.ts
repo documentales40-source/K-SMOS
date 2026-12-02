@@ -55,4 +55,21 @@ describe("reminders", () => {
     expect(message.body).toContain("y 2 más");
     expect(message.url).toBe("/tareas");
   });
+
+  it("incluye eventos después de las evaluaciones y abre el Calendario", () => {
+    const message = buildReminder(
+      [
+        item("tarea", "Guía", "2026-11-30"),
+        item("evento", "7:00 p. m. Fiesta de Ana", "2026-11-30", "Casa de Ana"),
+        item("evaluacion", "Parcial", "2026-11-30"),
+      ],
+      "2026-11-30",
+    )!;
+    expect(message.body.split("\n")).toEqual([
+      "Hoy · Evaluación: Parcial",
+      "Hoy · Evento: 7:00 p. m. Fiesta de Ana (Casa de Ana)",
+      "Hoy · Tarea: Guía",
+    ]);
+    expect(message.url).toBe("/calendario");
+  });
 });

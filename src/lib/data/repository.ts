@@ -1,5 +1,5 @@
 import type {
-  AcademicCycle, AcademicTarget, Achievement, Budget, Evaluation, Goal, Resource, SavingsGoal, Subject, Task, Transaction,
+  AcademicCycle, AcademicTarget, Achievement, Budget, CalendarEvent, Evaluation, Goal, Resource, SavingsGoal, Subject, Task, Transaction,
 } from "../types";
 
 export type Bucket = "resources" | "achievements";
@@ -16,6 +16,7 @@ export interface Snapshot {
   academicTargets: AcademicTarget[];
   goals: Goal[];
   achievements: Achievement[];
+  calendarEvents: CalendarEvent[];
 }
 
 export interface TableRows {
@@ -30,6 +31,7 @@ export interface TableRows {
   academic_targets: AcademicTarget;
   goals: Goal;
   achievements: Achievement;
+  calendar_events: CalendarEvent;
 }
 
 export type TableName = keyof TableRows;

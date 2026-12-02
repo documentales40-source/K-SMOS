@@ -19,6 +19,7 @@ const empty = (): Snapshot => ({
   academicTargets: [],
   goals: [],
   achievements: [],
+  calendarEvents: [],
 });
 
 const KEY_BY_TABLE = {
@@ -33,6 +34,7 @@ const KEY_BY_TABLE = {
   academic_targets: "academicTargets",
   goals: "goals",
   achievements: "achievements",
+  calendar_events: "calendarEvents",
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 // Datos demo guardados antes usaban "credits" (decimal opcional).
@@ -63,6 +65,7 @@ function write(snapshot: Snapshot) {
 
 const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
   academic_cycles: { is_active: false },
+  calendar_events: { kind: "otro", start_time: null, location: null, notes: null },
   tasks: { subject_id: null, description: null, due_date: null, priority: "media", progress: 0 },
   resources: { subject_id: null, file_url: null, storage_path: null, file_name: null, file_size: null, mime_type: null, tags: [] },
   transactions: { description: null },
