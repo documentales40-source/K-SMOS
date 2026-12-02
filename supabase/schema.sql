@@ -567,3 +567,41 @@ revoke all on public.push_subscriptions from anon, authenticated;
 grant select, insert, update, delete on public.push_subscriptions to service_role;
 -- El aviso diario lee las evaluaciones y tareas pendientes de cada usuario.
 grant select on public.subjects, public.evaluations, public.tasks to service_role;
+
+-- =====================================================================
+-- Eventos propios del calendario (reuniones, fiestas, cumpleaños…)
+-- =====================================================================
+create table if not exists public.calendar_events (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  title       text not null check (char_length(title) between 1 and 200),
+  kind        text not null default 'otro'
+              check (kind in ('reunion', 'fiesta', 'cumpleanos', 'personal', 'importante', 'otro')),
+  date        date not null,
+  start_time  time,
+  location    text check (location is null or char_length(location) <= 200),
+  notes       text check (notes is null or char_length(notes) <= 2000),
+  created_at  timestamptz not null default now()
+);
+create index if not exists calendar_events_user_date_idx on public.calendar_events (user_id, date);
+
+revoke all on public.calendar_events from anon;
+grant select, insert, update, delete on public.calendar_events to authenticated;
+grant select on public.calendar_events to service_role;
+alter table public.calendar_events enable row level security;
+
+drop policy if exists "calendar_events_own" on public.calendar_events;
+create policy "calendar_events_own" on public.calendar_events
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'calendar_events'
+  ) then
+    alter publication supabase_realtime add table public.calendar_events;
+  end if;
+end $$;

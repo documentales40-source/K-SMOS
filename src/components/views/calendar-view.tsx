@@ -1,21 +1,30 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, List, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, GraduationCap, LayoutGrid, List, PartyPopper, Plus } from "lucide-react";
 import { useData } from "@/components/providers/data-provider";
 import { CycleManager, CycleSwitcher } from "@/components/academics/cycle-manager";
 import { EvaluationForm } from "@/components/academics/evaluation-form";
 import { EvaluationItem } from "@/components/academics/evaluation-item";
-import { NoActiveCycle } from "@/components/academics/no-cycle";
+import { EventForm } from "@/components/calendar/event-form";
+import { EventItem } from "@/components/calendar/event-item";
 import { RemindersButton } from "@/components/pwa/reminders-button";
 import { PageLoader } from "@/components/academics/page-loader";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
+import { EVENT_KINDS, compareEvents, formatTime } from "@/lib/calendar-events";
 import { cn } from "@/lib/cn";
 import { MONTHS, WEEKDAYS_SHORT, daysUntil, formatLongDate, relativeDays, toISODate, todayISO } from "@/lib/dates";
-import type { Evaluation } from "@/lib/types";
+import type { CalendarEvent, Evaluation } from "@/lib/types";
 
 type View = "month" | "agenda";
+type Entry = { type: "evaluation"; item: Evaluation } | { type: "event"; item: CalendarEvent };
+type FormState =
+  | { kind: "closed" }
+  | { kind: "choose"; date?: string }
+  | { kind: "evaluation"; evaluation: Evaluation | null; date?: string }
+  | { kind: "event"; event: CalendarEvent | null; date?: string };
 
 function buildMonthGrid(month: Date): Date[] {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -32,7 +41,7 @@ function buildMonthGrid(month: Date): Date[] {
 }
 
 export function CalendarView() {
-  const { loading, activeCycle, activeSubjects, evaluations, subjectById } = useData();
+  const { loading, activeSubjects, evaluations, calendarEvents, subjectById } = useData();
   const [view, setView] = useState<View>("month");
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -41,10 +50,7 @@ export function CalendarView() {
   const [selected, setSelected] = useState(todayISO);
   const [showPast, setShowPast] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
-  const [form, setForm] = useState<{ open: boolean; evaluation: Evaluation | null; date?: string }>({
-    open: false,
-    evaluation: null,
-  });
+  const [form, setForm] = useState<FormState>({ kind: "closed" });
 
   useEffect(() => {
     if (window.matchMedia("(max-width: 639px)").matches) setView("agenda");
@@ -52,15 +58,14 @@ export function CalendarView() {
 
   const byDate = useMemo(() => {
     const subjectIds = new Set(activeSubjects.map((s) => s.id));
-    const map = new Map<string, Evaluation[]>();
+    const map = new Map<string, Entry[]>();
+    const add = (date: string, entry: Entry) => map.set(date, [...(map.get(date) ?? []), entry]);
     for (const evaluation of evaluations) {
-      if (!evaluation.due_date || !subjectIds.has(evaluation.subject_id)) continue;
-      const list = map.get(evaluation.due_date) ?? [];
-      list.push(evaluation);
-      map.set(evaluation.due_date, list);
+      if (evaluation.due_date && subjectIds.has(evaluation.subject_id)) add(evaluation.due_date, { type: "evaluation", item: evaluation });
     }
+    for (const event of [...calendarEvents].sort(compareEvents)) add(event.date, { type: "event", item: event });
     return map;
-  }, [evaluations, activeSubjects]);
+  }, [evaluations, calendarEvents, activeSubjects]);
 
   if (loading) return <PageLoader />;
 
@@ -69,8 +74,30 @@ export function CalendarView() {
   const selectedEvents = byDate.get(selected) ?? [];
   const agendaDates = [...byDate.keys()].filter((date) => showPast || date >= today).sort();
 
-  const openNew = (date?: string) => setForm({ open: true, evaluation: null, date });
-  const openEdit = (evaluation: Evaluation) => setForm({ open: true, evaluation });
+  const openNew = (date?: string) => setForm({ kind: "choose", date });
+  const openEntry = (entry: Entry) =>
+    setForm(entry.type === "evaluation" ? { kind: "evaluation", evaluation: entry.item } : { kind: "event", event: entry.item });
+  const closeForm = () => setForm({ kind: "closed" });
+  const entryColor = (entry: Entry) =>
+    entry.type === "evaluation"
+      ? subjectById.get(entry.item.subject_id)?.color ?? "#94a3b8"
+      : (EVENT_KINDS[entry.item.kind] ?? EVENT_KINDS.otro).color;
+  const entryLabel = (entry: Entry) =>
+    entry.type === "evaluation"
+      ? `${entry.item.name} · ${entry.item.weight}%`
+      : `${entry.item.start_time ? `${formatTime(entry.item.start_time)} ` : ""}${entry.item.title}`;
+  const renderEntry = (entry: Entry) =>
+    entry.type === "evaluation" ? (
+      <EvaluationItem
+        key={entry.item.id}
+        evaluation={entry.item}
+        subject={subjectById.get(entry.item.subject_id)}
+        showDate={false}
+        onClick={() => openEntry(entry)}
+      />
+    ) : (
+      <EventItem key={entry.item.id} event={entry.item} onClick={() => openEntry(entry)} />
+    );
   const shiftMonth = (delta: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
   const goToday = () => {
     const now = new Date();
@@ -86,8 +113,6 @@ export function CalendarView() {
         actions={
           <>
             <RemindersButton />
-            {activeCycle && (
-            <>
               <div className="inline-flex rounded-xl border border-nebula/15 bg-abyss/60 p-1">
                 {([
                   ["month", LayoutGrid, "Mes"],
@@ -107,18 +132,14 @@ export function CalendarView() {
                   </button>
                 ))}
               </div>
-              <Button onClick={() => openNew(view === "month" ? selected : undefined)} disabled={!activeSubjects.length}>
-                <Plus className="size-4" /> Evaluación
+              <Button onClick={() => openNew(view === "month" ? selected : today)}>
+                <Plus className="size-4" /> Agregar
               </Button>
-            </>
-            )}
           </>
         }
       />
 
-      {!activeCycle ? (
-        <NoActiveCycle />
-      ) : view === "month" ? (
+      {view === "month" ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <Card className="p-3 sm:p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -157,7 +178,7 @@ export function CalendarView() {
                     type="button"
                     onClick={() => setSelected(iso)}
                     onDoubleClick={() => openNew(iso)}
-                    aria-label={`${formatLongDate(iso)}${events.length ? `, ${events.length} evaluaciones` : ""}`}
+                    aria-label={`${formatLongDate(iso)}${events.length ? `, ${events.length} ${events.length === 1 ? "fecha" : "fechas"}` : ""}`}
                     aria-pressed={isSelected}
                     className={cn(
                       "flex min-h-14 flex-col items-stretch rounded-xl border p-1 text-left transition-colors sm:min-h-24 sm:p-1.5",
@@ -174,24 +195,20 @@ export function CalendarView() {
                       {date.getDate()}
                     </span>
                     <span className="mt-1 flex flex-wrap justify-center gap-0.5 sm:hidden">
-                      {events.slice(0, 3).map((event) => (
-                        <span
-                          key={event.id}
-                          className="size-1.5 rounded-full"
-                          style={{ backgroundColor: subjectById.get(event.subject_id)?.color }}
-                        />
+                      {events.slice(0, 3).map((entry) => (
+                        <span key={entry.item.id} className="size-1.5 rounded-full" style={{ backgroundColor: entryColor(entry) }} />
                       ))}
                     </span>
                     <span className="mt-1 hidden space-y-0.5 sm:block">
-                      {events.slice(0, 2).map((event) => {
-                        const color = subjectById.get(event.subject_id)?.color;
+                      {events.slice(0, 2).map((entry) => {
+                        const color = entryColor(entry);
                         return (
                           <span
-                            key={event.id}
+                            key={entry.item.id}
                             className="block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium"
                             style={{ backgroundColor: `${color}26`, color }}
                           >
-                            {event.name} · {event.weight}%
+                            {entryLabel(entry)}
                           </span>
                         );
                       })}
@@ -213,23 +230,15 @@ export function CalendarView() {
                 </p>
                 <h3 className="font-semibold capitalize text-fg">{formatLongDate(selected)}</h3>
               </div>
-              <IconButton label="Agregar evaluación este día" onClick={() => openNew(selected)} disabled={!activeSubjects.length}>
+              <IconButton label="Agregar en este día" onClick={() => openNew(selected)}>
                 <Plus className="size-5" />
               </IconButton>
             </div>
             {selectedEvents.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">Sin evaluaciones este día.</p>
+              <p className="py-6 text-center text-sm text-muted">Nada para este día.</p>
             ) : (
               <div className="-mx-3">
-                {selectedEvents.map((event) => (
-                  <EvaluationItem
-                    key={event.id}
-                    evaluation={event}
-                    subject={subjectById.get(event.subject_id)}
-                    showDate={false}
-                    onClick={() => openEdit(event)}
-                  />
-                ))}
+                {selectedEvents.map(renderEntry)}
               </div>
             )}
           </Card>
@@ -243,16 +252,16 @@ export function CalendarView() {
               onChange={(e) => setShowPast(e.target.checked)}
               className="size-4 rounded border-nebula/25 accent-nebula"
             />
-            Mostrar evaluaciones pasadas
+            Mostrar fechas pasadas
           </label>
           {agendaDates.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
-              title="No hay evaluaciones próximas"
-              description="Las actividades con fecha que agregues en Materias aparecerán aquí automáticamente."
+              title="No hay fechas próximas"
+              description="Aquí aparecen tus evaluaciones con fecha y tus eventos, como reuniones, fiestas o cumpleaños."
             >
-              <Button onClick={() => openNew(today)} disabled={!activeSubjects.length}>
-                <Plus className="size-4" /> Agregar evaluación
+              <Button onClick={() => openNew(today)}>
+                <Plus className="size-4" /> Agregar
               </Button>
             </EmptyState>
           ) : (
@@ -267,15 +276,7 @@ export function CalendarView() {
                     </span>
                   </h3>
                   <Card className="p-1 sm:p-1.5">
-                    {(byDate.get(date) ?? []).map((event) => (
-                      <EvaluationItem
-                        key={event.id}
-                        evaluation={event}
-                        subject={subjectById.get(event.subject_id)}
-                        showDate={false}
-                        onClick={() => openEdit(event)}
-                      />
-                    ))}
+                    {(byDate.get(date) ?? []).map(renderEntry)}
                   </Card>
                 </section>
               );
@@ -285,11 +286,60 @@ export function CalendarView() {
       )}
 
       <CycleManager open={managerOpen} onClose={() => setManagerOpen(false)} />
+      <Modal open={form.kind === "choose"} onClose={closeForm} title="¿Qué quieres agregar?">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([
+            {
+              type: "evaluation",
+              Icon: GraduationCap,
+              title: "Evaluación",
+              text: activeSubjects.length ? "Parcial, laboratorio o tarea con nota de una materia." : "Primero agrega una materia en el ciclo activo.",
+              color: "text-nebula",
+              ring: "hover:border-nebula/50 hover:bg-nebula/10",
+              disabled: !activeSubjects.length,
+            },
+            {
+              type: "event",
+              Icon: PartyPopper,
+              title: "Evento",
+              text: "Reunión, fiesta, cumpleaños o cualquier fecha que quieras recordar.",
+              color: "text-pulse",
+              ring: "hover:border-pulse/50 hover:bg-pulse/10",
+              disabled: false,
+            },
+          ] as const).map(({ type, Icon, title, text, color, ring, disabled }) => (
+            <button
+              key={type}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                const date = form.kind === "choose" ? form.date : undefined;
+                setForm(type === "evaluation" ? { kind: "evaluation", evaluation: null, date } : { kind: "event", event: null, date });
+              }}
+              className={cn(
+                "flex flex-col items-start gap-2 rounded-2xl border border-nebula/15 bg-deep/60 p-4 text-left transition-colors",
+                "focus-visible:outline-2 focus-visible:outline-nebula disabled:cursor-not-allowed disabled:opacity-50",
+                !disabled && ring,
+              )}
+            >
+              <Icon className={cn("size-6", color)} />
+              <span className="text-base font-semibold text-fg">{title}</span>
+              <span className="text-sm text-fg/75">{text}</span>
+            </button>
+          ))}
+        </div>
+      </Modal>
       <EvaluationForm
-        open={form.open}
-        evaluation={form.evaluation}
-        defaultDate={form.date}
-        onClose={() => setForm({ open: false, evaluation: null })}
+        open={form.kind === "evaluation"}
+        evaluation={form.kind === "evaluation" ? form.evaluation : null}
+        defaultDate={form.kind === "evaluation" ? form.date : undefined}
+        onClose={closeForm}
+      />
+      <EventForm
+        open={form.kind === "event"}
+        event={form.kind === "event" ? form.event : null}
+        defaultDate={form.kind === "event" ? form.date : undefined}
+        onClose={closeForm}
       />
     </>
   );

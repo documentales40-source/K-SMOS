@@ -16,7 +16,9 @@ import type {
   NewAchievement,
   NewGoal,
   Budget,
+  CalendarEvent,
   Evaluation,
+  NewCalendarEvent,
   NewBudget,
   NewEvaluation,
   NewResource,
@@ -89,9 +91,12 @@ interface DataContextValue extends Snapshot {
   uploadAchievementFile(file: File): Promise<string>;
   achievementFileUrl(path: string, downloadName?: string): Promise<string>;
   removeAchievementFile(path: string | null): Promise<void>;
+  createCalendarEvent(values: NewCalendarEvent): Promise<CalendarEvent>;
+  updateCalendarEvent(id: string, values: Partial<NewCalendarEvent>): Promise<void>;
+  deleteCalendarEvent(id: string): Promise<void>;
 }
 
-type FinanceTable = "transactions" | "budgets" | "savings_goals" | "academic_targets" | "goals" | "achievements";
+type FinanceTable = "transactions" | "budgets" | "savings_goals" | "academic_targets" | "goals" | "achievements" | "calendar_events";
 const FINANCE_KEYS = {
   transactions: "transactions",
   budgets: "budgets",
@@ -99,6 +104,7 @@ const FINANCE_KEYS = {
   academic_targets: "academicTargets",
   goals: "goals",
   achievements: "achievements",
+  calendar_events: "calendarEvents",
 } as const;
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -115,6 +121,7 @@ const EMPTY: Snapshot = {
   academicTargets: [],
   goals: [],
   achievements: [],
+  calendarEvents: [],
 };
 
 const detachSubjects = <T extends { subject_id: string | null }>(rows: T[], subjectIds: Set<string>): T[] =>
@@ -475,6 +482,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       uploadAchievementFile,
       achievementFileUrl,
       removeAchievementFile,
+      createCalendarEvent: (values) => insertRow("calendar_events", values),
+      updateCalendarEvent: async (id, values) => void (await updateRow("calendar_events", id, values)),
+      deleteCalendarEvent: (id) => removeRow("calendar_events", id),
     };
   }, [snapshot, loading, error, refresh, createCycle, renameCycle, deleteCycle, setActiveCycle,
     createSubject, updateSubject, deleteSubject, createEvaluation, updateEvaluation, deleteEvaluation,

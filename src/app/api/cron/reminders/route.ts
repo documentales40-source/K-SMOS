@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { formatTime } from "@/lib/calendar-events";
 import { addDaysISO, buildReminder, isoDateInZone, safeTimeZone, type ReminderItem } from "@/lib/reminders";
 import { isPushConfigured, sendToSubscriptions, type StoredSubscription } from "@/lib/server/push";
 import { getAdminClient } from "@/lib/server/supabase-admin";
@@ -35,12 +36,13 @@ export async function GET(request: Request) {
     const userId = devices[0].user_id;
     const today = isoDateInZone(new Date(), safeTimeZone(devices[0].timezone));
     const days = [today, addDaysISO(today, 1)];
-    const [evaluations, tasks] = await Promise.all([
+    const [evaluations, tasks, events] = await Promise.all([
       admin.from("evaluations").select("name, due_date, subjects(name)").eq("user_id", userId).is("grade", null).in("due_date", days),
       admin.from("tasks").select("title, due_date, subjects(name)").eq("user_id", userId).neq("status", "completada").in("due_date", days),
+      admin.from("calendar_events").select("title, date, start_time, location").eq("user_id", userId).in("date", days),
     ]);
-    if (evaluations.error || tasks.error) {
-      console.error("Error al leer pendientes", evaluations.error?.message ?? tasks.error?.message);
+    if (evaluations.error || tasks.error || events.error) {
+      console.error("Error al leer pendientes", (evaluations.error ?? tasks.error ?? events.error)?.message);
       continue;
     }
     const items: ReminderItem[] = [
@@ -55,6 +57,12 @@ export async function GET(request: Request) {
         title: row.title as string,
         subject: subjectName(row.subjects as SubjectRef),
         due_date: row.due_date as string,
+      })),
+      ...events.data.map((row) => ({
+        kind: "evento" as const,
+        title: row.start_time ? `${formatTime(row.start_time as string)} ${row.title as string}` : (row.title as string),
+        subject: (row.location as string | null) ?? null,
+        due_date: row.date as string,
       })),
     ];
     const message = buildReminder(items, today);

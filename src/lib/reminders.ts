@@ -1,7 +1,7 @@
 export const DEFAULT_TIMEZONE = "America/El_Salvador";
 
 export type ReminderItem = {
-  kind: "evaluacion" | "tarea";
+  kind: "evaluacion" | "evento" | "tarea";
   title: string;
   subject: string | null;
   due_date: string;
@@ -10,6 +10,8 @@ export type ReminderItem = {
 export type ReminderMessage = { title: string; body: string; url: string };
 
 const MAX_LINES = 4;
+const KIND_ORDER: Record<ReminderItem["kind"], number> = { evaluacion: 0, evento: 1, tarea: 2 };
+const KIND_LABEL: Record<ReminderItem["kind"], string> = { evaluacion: "Evaluación", evento: "Evento", tarea: "Tarea" };
 
 /** Fecha YYYY-MM-DD en la zona horaria indicada. */
 export function isoDateInZone(date: Date, timeZone: string): string {
@@ -38,7 +40,7 @@ export function buildReminder(items: ReminderItem[], today: string): ReminderMes
   const tomorrow = addDaysISO(today, 1);
   const relevant = items
     .filter((item) => item.due_date === today || item.due_date === tomorrow)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date) || (a.kind === b.kind ? 0 : a.kind === "evaluacion" ? -1 : 1));
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
   if (relevant.length === 0) return null;
 
   const todayCount = relevant.filter((item) => item.due_date === today).length;
@@ -47,7 +49,7 @@ export function buildReminder(items: ReminderItem[], today: string): ReminderMes
 
   const lines = relevant.slice(0, MAX_LINES).map((item) => {
     const when = item.due_date === today ? "Hoy" : "Mañana";
-    const what = item.kind === "evaluacion" ? "Evaluación" : "Tarea";
+    const what = KIND_LABEL[item.kind];
     return `${when} · ${what}: ${item.title}${item.subject ? ` (${item.subject})` : ""}`;
   });
   if (relevant.length > MAX_LINES) lines.push(`y ${relevant.length - MAX_LINES} más`);
@@ -55,6 +57,6 @@ export function buildReminder(items: ReminderItem[], today: string): ReminderMes
   return {
     title: `KÓSMOS · ${counts.join(" y ")}`,
     body: lines.join("\n"),
-    url: relevant.some((item) => item.kind === "evaluacion") ? "/calendario" : "/tareas",
+    url: relevant.some((item) => item.kind !== "tarea") ? "/calendario" : "/tareas",
   };
 }

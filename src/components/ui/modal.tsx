@@ -6,6 +6,9 @@ import { X } from "lucide-react";
 import { Button, IconButton } from "./button";
 import { FormError } from "./form";
 
+/** Modales abiertos a la vez: el scroll se libera solo cuando se cierra el último, en cualquier orden. */
+let openModals = 0;
+
 interface ModalProps {
   open: boolean;
   title: string;
@@ -22,11 +25,10 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (openModals++ === 0) document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      if (--openModals === 0) document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
   }, [open, onClose]);
