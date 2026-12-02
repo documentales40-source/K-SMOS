@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useData } from "@/components/providers/data-provider";
 import { Button } from "@/components/ui/button";
@@ -31,9 +31,11 @@ export function EventForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const initial = useRef<CalendarEvent | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    initial.current = event ?? null;
     setTitle(event?.title ?? "");
     setKind(event?.kind ?? "reunion");
     setDate(event?.date ?? defaultDate ?? "");
@@ -64,8 +66,14 @@ export function EventForm({
     };
     setBusy(true);
     try {
-      if (event) await updateCalendarEvent(event.id, values);
-      else await createCalendarEvent(values);
+      if (event) {
+        // Solo se envían los campos cambiados para no pisar ediciones hechas en otro dispositivo.
+        const original = initial.current ?? event;
+        const patch = Object.fromEntries(
+          Object.entries(values).filter(([key, value]) => original[key as keyof typeof values] !== value),
+        ) as Partial<typeof values>;
+        if (Object.keys(patch).length > 0) await updateCalendarEvent(event.id, patch);
+      } else await createCalendarEvent(values);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
