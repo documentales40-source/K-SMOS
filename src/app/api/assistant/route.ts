@@ -23,6 +23,8 @@ type Body = { conversationId?: unknown; message?: unknown; timeZone?: unknown };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY_ANSWER = "No pude generar una respuesta. Intenta reformular tu pregunta.";
 
+// Muy por encima de lo que caben en maxOutputTokens (8192), para no recortar respuestas guardadas.
+const MAX_SAVED_ANSWER = 100000;
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /** Cliente de Supabase con el token del usuario: todas las consultas pasan por RLS. */
@@ -159,7 +161,7 @@ export async function POST(request: Request) {
       }
       const { error } = await client
         .from("assistant_messages")
-        .insert({ user_id: userId, conversation_id: conversationId, role: "model", content: answer.slice(0, 40000) });
+        .insert({ user_id: userId, conversation_id: conversationId, role: "model", content: answer.slice(0, MAX_SAVED_ANSWER) });
       if (error) console.error("No se pudo guardar la respuesta", error.message);
       await client.from("assistant_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       if (open) {

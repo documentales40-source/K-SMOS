@@ -626,9 +626,12 @@ create table if not exists public.assistant_messages (
                    references auth.users (id) on delete cascade,
   conversation_id  uuid not null references public.assistant_conversations (id) on delete cascade,
   role             text not null check (role in ('user', 'model')),
-  content          text not null check (char_length(content) between 1 and 40000),
+  content          text not null,
   created_at       timestamptz not null default now()
 );
+alter table public.assistant_messages drop constraint if exists assistant_messages_content_check;
+alter table public.assistant_messages add constraint assistant_messages_content_check
+  check (char_length(content) between 1 and 100000);
 create index if not exists assistant_messages_conversation_idx
   on public.assistant_messages (conversation_id, created_at);
 
