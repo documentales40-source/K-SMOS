@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  INLINE_BUDGET_BYTES,
+  attachmentsToSend,
   buildAssistantContext,
+  parseAttachments,
   conversationTitle,
   geminiErrorMessage,
   systemPrompt,
@@ -8,6 +11,7 @@ import {
   toGeminiContents,
 } from "./assistant";
 import type { Snapshot } from "./data/repository";
+import { geminiTools } from "./server/gemini";
 
 const base = { user_id: "u", created_at: "2026-11-01T00:00:00Z" };
 
@@ -104,5 +108,77 @@ describe("helpers", () => {
     const prompt = systemPrompt("DATOS", "2026-12-02", "America/El_Salvador");
     expect(prompt).toContain("2026-12-02");
     expect(prompt).toContain("DATOS");
+  });
+});
+
+describe("herramientas y adjuntos", () => {
+  const file = (path: string, size = 1000) => ({ path, name: "foto.png", mime_type: "image/png", size });
+
+  it("muestra el código ejecutado y su resultado, sin pensamientos", () => {
+    const event = JSON.stringify({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: "secreto", thought: true },
+              { executableCode: { language: "PYTHON", code: "print(2**10)\n" } },
+              { codeExecutionResult: { outcome: "OUTCOME_OK", output: "1024\n" } },
+              { text: "Listo" },
+            ],
+          },
+        },
+      ],
+    });
+    const text = textFromGeminiEvent(event);
+    expect(text).toContain("```python\nprint(2**10)\n```");
+    expect(text).toContain("**Resultado:**");
+    expect(text).toContain("```text\n1024\n```");
+    expect(text).not.toContain("secreto");
+    expect(text.endsWith("Listo")).toBe(true);
+  });
+
+  it("valida rutas, tipos, tamaños y cantidad de adjuntos", () => {
+    expect(parseAttachments(undefined, "u1")).toEqual([]);
+    expect(parseAttachments([file("u1/a.png")], "u1")).toEqual([file("u1/a.png")]);
+    expect(parseAttachments([file("u2/a.png")], "u1")).toBeNull();
+    expect(parseAttachments([file("u1/../u2/a.png")], "u1")).toBeNull();
+    expect(parseAttachments([{ ...file("u1/a.exe"), mime_type: "application/x-msdownload" }], "u1")).toBeNull();
+    expect(parseAttachments([file("u1/a.png", 11 * 1024 * 1024)], "u1")).toBeNull();
+    expect(parseAttachments([1, 2, 3, 4].map((n) => file(`u1/${n}.png`)), "u1")).toBeNull();
+    expect(parseAttachments("x", "u1")).toBeNull();
+  });
+
+  it("reenvía primero los adjuntos más recientes sin pasar del presupuesto", () => {
+    const mb = 1024 * 1024;
+    const chosen = attachmentsToSend([
+      { attachments: [file("u/viejo.png", 6 * mb)] },
+      { attachments: [] },
+      { attachments: [file("u/medio.pdf", 5 * mb)] },
+      { attachments: [file("u/nuevo.png", 5 * mb)] },
+    ]);
+    expect([...chosen]).toEqual(["u/nuevo.png", "u/medio.pdf"]);
+    expect(INLINE_BUDGET_BYTES).toBeLessThan(15 * mb);
+  });
+
+  it("pone los archivos antes del texto y avisa de los que ya no se reenvían", () => {
+    const image = { inlineData: { mimeType: "image/png", data: "AAA" } };
+    expect(
+      toGeminiContents([
+        { role: "user", content: "mira", files: [image] },
+        { role: "user", content: "otro", skippedFiles: ["viejo.pdf"] },
+      ]),
+    ).toEqual([
+      { role: "user", parts: [image, { text: "mira" }] },
+      { role: "user", parts: [{ text: "otro\n\n[Archivos adjuntos antes, ya no disponibles: viejo.pdf]" }] },
+    ]);
+  });
+});
+
+describe("geminiTools", () => {
+  it("quita la ejecución de código cuando hay un PDF en la conversación", () => {
+    const pdf = { role: "user" as const, parts: [{ inlineData: { mimeType: "application/pdf", data: "AAA" } }, { text: "hola" }] };
+    const image = { role: "user" as const, parts: [{ inlineData: { mimeType: "image/png", data: "AAA" } }, { text: "hola" }] };
+    expect(geminiTools([image])).toEqual([{ url_context: {} }, { code_execution: {} }]);
+    expect(geminiTools([pdf, image])).toEqual([{ url_context: {} }]);
   });
 });

@@ -1,16 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { History, Loader2, MessageSquarePlus, SendHorizontal, Sparkles, Square, Trash2 } from "lucide-react";
+import {
+  FileText,
+  History,
+  ImageIcon,
+  Loader2,
+  MessageSquarePlus,
+  Paperclip,
+  SendHorizontal,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Markdown } from "@/components/assistant/markdown";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
-import { MAX_USER_MESSAGE } from "@/lib/assistant";
+import {
+  ASSISTANT_BUCKET,
+  ASSISTANT_FILE_TYPES,
+  ATTACHMENT_ONLY_MESSAGE,
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
+  MAX_USER_MESSAGE,
+} from "@/lib/assistant";
 import { cn } from "@/lib/cn";
 import { getSupabase } from "@/lib/supabase";
-import type { AssistantConversation, AssistantMessage } from "@/lib/types";
+import { safeFileName } from "@/lib/resources";
+import type { AssistantAttachment, AssistantConversation, AssistantMessage } from "@/lib/types";
 
 const SUGGESTIONS = [
   "¿Qué tengo pendiente esta semana?",
@@ -19,7 +39,11 @@ const SUGGESTIONS = [
   "Hazme un plan de estudio para mis próximas evaluaciones",
 ];
 
-type ChatMessage = Pick<AssistantMessage, "id" | "role" | "content">;
+type ChatMessage = Pick<AssistantMessage, "id" | "role" | "content" | "attachments">;
+type PendingQuestion = { content: string; attachments: AssistantAttachment[] };
+
+const formatSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const byUpdated = (a: AssistantConversation, b: AssistantConversation) => b.updated_at.localeCompare(a.updated_at);
 
@@ -58,7 +82,9 @@ function AssistantChat({ userId }: { userId: string }) {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [streamText, setStreamText] = useState<string | null>(null);
-  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  const [pendingQuestion, setPendingQuestion] = useState<PendingQuestion | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [deleting, setDeleting] = useState<AssistantConversation | null>(null);
@@ -67,6 +93,7 @@ function AssistantChat({ userId }: { userId: string }) {
   const sendingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   activeRef.current = activeId;
 
@@ -81,7 +108,7 @@ function AssistantChat({ userId }: { userId: string }) {
     async (conversationId: string) => {
       const { data, error } = await supabase
         .from("assistant_messages")
-        .select("id, role, content")
+        .select("id, role, content, attachments")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: false })
         .limit(1000);
@@ -101,24 +128,54 @@ function AssistantChat({ userId }: { userId: string }) {
   useEffect(() => {
     const channel = supabase
       .channel(`assistant-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "assistant_conversations", filter: `user_id=eq.${userId}` }, (payload) => {
-        if (payload.eventType === "DELETE") {
-          const id = (payload.old as { id?: string }).id;
-          setConversations((list) => list.filter((c) => c.id !== id));
-          if (id && activeRef.current === id && !sendingRef.current) {
-            setActiveId(null);
-            setMessages([]);
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "assistant_conversations",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const id = (payload.old as { id?: string }).id;
+            setConversations((list) => list.filter((c) => c.id !== id));
+            if (id && activeRef.current === id && !sendingRef.current) {
+              setActiveId(null);
+              setMessages([]);
+            }
+          } else {
+            const row = payload.new as AssistantConversation;
+            setConversations((list) => [row, ...list.filter((c) => c.id !== row.id)].sort(byUpdated));
           }
-        } else {
-          const row = payload.new as AssistantConversation;
-          setConversations((list) => [row, ...list.filter((c) => c.id !== row.id)].sort(byUpdated));
-        }
-      })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "assistant_messages", filter: `user_id=eq.${userId}` }, (payload) => {
-        const row = payload.new as AssistantMessage;
-        if (row.conversation_id !== activeRef.current || sendingRef.current) return;
-        setMessages((list) => (list.some((m) => m.id === row.id) ? list : [...list, { id: row.id, role: row.role, content: row.content }]));
-      })
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "assistant_messages",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          const row = payload.new as AssistantMessage;
+          if (row.conversation_id !== activeRef.current || sendingRef.current) return;
+          setMessages((list) =>
+            list.some((m) => m.id === row.id)
+              ? list
+              : [
+                  ...list,
+                  {
+                    id: row.id,
+                    role: row.role,
+                    content: row.content,
+                    attachments: row.attachments ?? [],
+                  },
+                ],
+          );
+        },
+      )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
@@ -127,7 +184,10 @@ function AssistantChat({ userId }: { userId: string }) {
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: messages.length || streamText || pendingQuestion ? el.scrollHeight : 0 });
+    if (el)
+      el.scrollTo({
+        top: messages.length || streamText || pendingQuestion ? el.scrollHeight : 0,
+      });
   }, [messages, streamText, pendingQuestion]);
 
   const openConversation = (id: string | null) => {
@@ -144,9 +204,27 @@ function AssistantChat({ userId }: { userId: string }) {
     inputRef.current?.focus();
   };
 
-  const send = async (text: string) => {
+  const addFiles = (picked: FileList | File[]) => {
+    const list = Array.from(picked);
+    if (list.length === 0) return;
+    const invalid = list.find((f) => !ASSISTANT_FILE_TYPES.includes(f.type));
+    const tooBig = list.find((f) => f.size > MAX_ATTACHMENT_BYTES);
+    if (invalid) setError(`"${invalid.name}" no es una foto (PNG, JPG, WEBP, HEIC) ni un PDF.`);
+    else if (tooBig) setError(`"${tooBig.name}" pesa más de 10 MB.`);
+    else if (files.length + list.length > MAX_ATTACHMENTS) setError(`Puedes adjuntar hasta ${MAX_ATTACHMENTS} archivos por mensaje.`);
+    else {
+      setError(null);
+      setFiles((current) => [...current, ...list]);
+    }
+  };
+
+  const removeUploads = async (paths: string[]) => {
+    if (paths.length) await supabase.storage.from(ASSISTANT_BUCKET).remove(paths);
+  };
+
+  const send = async (text: string, attached: File[] = []) => {
     const message = text.trim();
-    if (!message || sendingRef.current) return;
+    if ((!message && attached.length === 0) || sendingRef.current) return;
     setError(null);
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
@@ -156,27 +234,63 @@ function AssistantChat({ userId }: { userId: string }) {
     }
     sendingRef.current = true;
     setSending(true);
-    setPendingQuestion(message);
+    const local = attached.map((f) => ({
+      path: "",
+      name: f.name,
+      mime_type: f.type,
+      size: f.size,
+    }));
+    setPendingQuestion({
+      content: message || ATTACHMENT_ONLY_MESSAGE,
+      attachments: local,
+    });
     setStreamText("");
     setInput("");
+    setFiles([]);
     const controller = new AbortController();
     abortRef.current = controller;
     let conversationId = activeRef.current;
+    const uploaded: AssistantAttachment[] = [];
+    let saved = false;
     try {
+      if (attached.length) setStatus(attached.length === 1 ? "Subiendo archivo…" : "Subiendo archivos…");
+      for (const file of attached) {
+        const path = `${userId}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
+        const { error: uploadError } = await supabase.storage
+          .from(ASSISTANT_BUCKET)
+          .upload(path, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw new Error(`No se pudo subir "${file.name}".`);
+        uploaded.push({
+          path,
+          name: file.name,
+          mime_type: file.type,
+          size: file.size,
+        });
+        if (controller.signal.aborted) throw new DOMException("Cancelado", "AbortError");
+      }
+      setStatus(attached.length ? "Leyendo tus archivos…" : null);
       const response = await fetch("/api/assistant", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           conversationId,
           message,
+          attachments: uploaded,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        const body = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
         throw new Error(body.error ?? "No se pudo obtener respuesta.");
       }
+      saved = true;
+      setStatus(null);
       conversationId = response.headers.get("X-Conversation-Id") ?? conversationId;
       if (conversationId && conversationId !== activeRef.current) {
         activeRef.current = conversationId;
@@ -193,8 +307,12 @@ function AssistantChat({ userId }: { userId: string }) {
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
         setError(err instanceof Error ? err.message : String(err));
-        if (!conversationId || conversationId === activeRef.current) setInput(message);
-      }
+        if (!conversationId || conversationId === activeRef.current) {
+          setInput(message);
+          setFiles(attached);
+        }
+      } else if (!saved && attached.length) setFiles(attached);
+      if (!saved) await removeUploads(uploaded.map((f) => f.path));
     } finally {
       abortRef.current = null;
       if (conversationId && conversationId === activeRef.current) await loadMessages(conversationId);
@@ -203,12 +321,36 @@ function AssistantChat({ userId }: { userId: string }) {
       setSending(false);
       setStreamText(null);
       setPendingQuestion(null);
+      setStatus(null);
     }
   };
 
+  const openAttachment = async (file: AssistantAttachment) => {
+    if (!file.path) return;
+    // La pestaña se abre antes de pedir la URL firmada para que el navegador no la bloquee.
+    const tab = window.open("", "_blank");
+    const { data, error } = await supabase.storage.from(ASSISTANT_BUCKET).createSignedUrl(file.path, 600);
+    if (error || !data) {
+      tab?.close();
+      setError("No se pudo abrir el archivo.");
+      return;
+    }
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = data.signedUrl;
+    } else window.location.href = data.signedUrl;
+  };
+
   const deleteConversation = async (conversation: AssistantConversation) => {
+    const { data: withFiles } = await supabase
+      .from("assistant_messages")
+      .select("attachments")
+      .eq("conversation_id", conversation.id)
+      .neq("attachments", "[]");
+    const paths = ((withFiles ?? []) as Pick<AssistantMessage, "attachments">[]).flatMap((m) => m.attachments.map((f) => f.path));
     const { error } = await supabase.from("assistant_conversations").delete().eq("id", conversation.id);
     if (error) throw new Error("No se pudo eliminar la conversación.");
+    await removeUploads(paths);
     setConversations((list) => list.filter((c) => c.id !== conversation.id));
     if (activeRef.current === conversation.id) openConversation(null);
   };
@@ -259,10 +401,10 @@ function AssistantChat({ userId }: { userId: string }) {
               </div>
             )}
             {messages.map((m) => (
-              <Bubble key={m.id} role={m.role} content={m.content} />
+              <Bubble key={m.id} role={m.role} content={m.content} attachments={m.attachments} onOpen={openAttachment} />
             ))}
-            {pendingQuestion && <Bubble role="user" content={pendingQuestion} />}
-            {streamText !== null && (streamText ? <Bubble role="model" content={streamText} /> : <Thinking />)}
+            {pendingQuestion && <Bubble role="user" content={pendingQuestion.content} attachments={pendingQuestion.attachments} />}
+            {streamText !== null && (streamText ? <Bubble role="model" content={streamText} /> : <Thinking label={status} />)}
           </div>
 
           {error && (
@@ -272,41 +414,107 @@ function AssistantChat({ userId }: { userId: string }) {
           )}
 
           <form
-            className="flex items-end gap-2 border-t border-nebula/10 p-3 sm:p-4"
+            className="border-t border-nebula/10 p-3 sm:p-4"
             onSubmit={(event) => {
               event.preventDefault();
-              void send(input);
+              void send(input, files);
+            }}
+            onDragOver={(event) => {
+              if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              if (!event.dataTransfer.files.length) return;
+              event.preventDefault();
+              if (!sending) addFiles(event.dataTransfer.files);
             }}
           >
-            <label htmlFor="assistant-input" className="sr-only">
-              Mensaje para el asistente
-            </label>
-            <textarea
-              id="assistant-input"
-              ref={inputRef}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
-                  event.preventDefault();
-                  void send(input);
-                }
-              }}
-              rows={1}
-              maxLength={MAX_USER_MESSAGE}
-              placeholder="Pregúntale algo a Gemini…"
-              className="max-h-40 min-h-11 flex-1 resize-none rounded-xl border border-nebula/20 bg-deep/60 px-3.5 py-2.5 text-[15px] leading-relaxed text-fg placeholder:text-fg/50 focus:border-nebula/60 focus:outline-none focus:ring-2 focus:ring-nebula/25"
-              style={{ fieldSizing: "content" } as React.CSSProperties}
-            />
-            {sending ? (
-              <Button type="button" variant="secondary" className="h-11" onClick={() => abortRef.current?.abort()} aria-label="Dejar de esperar la respuesta">
-                <Square className="size-4" />
-              </Button>
-            ) : (
-              <Button type="submit" variant="accent" className="h-11" disabled={!input.trim()} aria-label="Enviar">
-                <SendHorizontal className="size-4" />
-              </Button>
+            {files.length > 0 && (
+              <ul className="mb-2 flex flex-wrap gap-2" aria-label="Archivos adjuntos">
+                {files.map((file, index) => (
+                  <li
+                    key={`${file.name}-${index}`}
+                    className="flex max-w-full items-center gap-2 rounded-xl border border-nebula/25 bg-deep/60 py-1.5 pl-3 pr-1 text-sm text-fg"
+                  >
+                    <FileIcon mime={file.type} />
+                    <span className="min-w-0 truncate">{file.name}</span>
+                    <span className="shrink-0 text-xs text-fg/65">{formatSize(file.size)}</span>
+                    <IconButton label={`Quitar "${file.name}"`} onClick={() => setFiles((list) => list.filter((_, i) => i !== index))}>
+                      <X className="size-4" />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
             )}
+            <div className="flex items-end gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ASSISTANT_FILE_TYPES.join(",")}
+                multiple
+                className="hidden"
+                onChange={(event) => {
+                  if (event.target.files) addFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-11"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={sending || files.length >= MAX_ATTACHMENTS}
+                aria-label="Adjuntar foto o PDF"
+                title="Adjuntar foto o PDF"
+              >
+                <Paperclip className="size-4" />
+              </Button>
+              <label htmlFor="assistant-input" className="sr-only">
+                Mensaje para el asistente
+              </label>
+              <textarea
+                id="assistant-input"
+                ref={inputRef}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing &&
+                    window.matchMedia("(pointer: fine)").matches
+                  ) {
+                    event.preventDefault();
+                    void send(input, files);
+                  }
+                }}
+                onPaste={(event) => {
+                  if (event.clipboardData.files.length && !sending) {
+                    event.preventDefault();
+                    addFiles(event.clipboardData.files);
+                  }
+                }}
+                rows={1}
+                maxLength={MAX_USER_MESSAGE}
+                placeholder="Pregunta, pega un enlace o adjunta una foto o PDF…"
+                className="max-h-40 min-h-11 flex-1 resize-none rounded-xl border border-nebula/20 bg-deep/60 px-3.5 py-2.5 text-[15px] leading-relaxed text-fg placeholder:text-fg/50 focus:border-nebula/60 focus:outline-none focus:ring-2 focus:ring-nebula/25"
+                style={{ fieldSizing: "content" } as React.CSSProperties}
+              />
+              {sending ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="h-11"
+                  onClick={() => abortRef.current?.abort()}
+                  aria-label="Dejar de esperar la respuesta"
+                >
+                  <Square className="size-4" />
+                </Button>
+              ) : (
+                <Button type="submit" variant="accent" className="h-11" disabled={!input.trim() && files.length === 0} aria-label="Enviar">
+                  <SendHorizontal className="size-4" />
+                </Button>
+              )}
+            </div>
           </form>
         </section>
       </div>
@@ -385,7 +593,9 @@ function Welcome({ onPick, disabled }: { onPick(text: string): void; disabled: b
         <Sparkles className="size-6" />
       </div>
       <h2 className="text-lg font-semibold text-fg">¿En qué te ayudo hoy?</h2>
-      <p className="mt-1 text-sm text-muted">Pregunta por tus notas, pendientes o gastos, o pide ayuda para estudiar cualquier tema.</p>
+      <p className="mt-1 text-sm text-muted">
+        Pregunta por tus notas, pendientes o gastos, pega un enlace para que lo lea, o adjunta la foto o el PDF de un ejercicio.
+      </p>
       <div className="mt-5 grid w-full gap-2 sm:grid-cols-2">
         {SUGGESTIONS.map((s) => (
           <button
@@ -400,16 +610,51 @@ function Welcome({ onPick, disabled }: { onPick(text: string): void; disabled: b
         ))}
       </div>
       <p className="mt-5 text-[13px] leading-relaxed text-fg/75">
-        Tus mensajes y un resumen de tus datos se envían a Google Gemini para responder. En el plan gratis, Google puede usarlos para mejorar sus modelos.
+        Tus mensajes, archivos y un resumen de tus datos se envían a Google Gemini para responder. En el plan gratis, Google puede usarlos
+        para mejorar sus modelos.
       </p>
     </div>
   );
 }
 
-function Bubble({ role, content }: { role: AssistantMessage["role"]; content: string }) {
+function FileIcon({ mime }: { mime: string }) {
+  return mime === "application/pdf" ? (
+    <FileText className="size-4 shrink-0 text-pulse" aria-hidden />
+  ) : (
+    <ImageIcon className="size-4 shrink-0 text-nebula" aria-hidden />
+  );
+}
+
+function Bubble({
+  role,
+  content,
+  attachments = [],
+  onOpen,
+}: {
+  role: AssistantMessage["role"];
+  content: string;
+  attachments?: AssistantAttachment[];
+  onOpen?(file: AssistantAttachment): void;
+}) {
   if (role === "user") {
     return (
-      <div className="flex justify-end">
+      <div className="flex flex-col items-end gap-1.5">
+        {attachments.length > 0 && (
+          <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+            {attachments.map((file, index) => (
+              <button
+                key={file.path || `${file.name}-${index}`}
+                type="button"
+                onClick={() => onOpen?.(file)}
+                disabled={!file.path || !onOpen}
+                className="flex max-w-full items-center gap-2 rounded-xl border border-nebula/25 bg-deep/60 px-3 py-1.5 text-sm text-fg transition-colors enabled:hover:border-nebula/50 disabled:cursor-default"
+              >
+                <FileIcon mime={file.mime_type} />
+                <span className="min-w-0 truncate">{file.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-nebula/15 px-4 py-2.5 text-[15px] leading-relaxed text-fg ring-1 ring-nebula/25">
           {content}
         </div>
@@ -428,13 +673,13 @@ function Bubble({ role, content }: { role: AssistantMessage["role"]; content: st
   );
 }
 
-function Thinking() {
+function Thinking({ label }: { label?: string | null }) {
   return (
     <div className="flex items-center gap-2.5 text-sm text-muted">
       <div className="flex size-8 items-center justify-center rounded-full bg-pulse/15 text-pulse">
         <Sparkles className="size-4 animate-pulse" />
       </div>
-      Pensando…
+      {label ?? "Pensando…"}
     </div>
   );
 }

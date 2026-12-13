@@ -5,11 +5,61 @@ import { GOAL_KINDS, academicGoalState, withGoalProgress } from "./goals";
 import { careerSummary, cycleSummary, formatGrade, subjectGrade } from "./grades";
 import { addDaysISO } from "./reminders";
 import { PRIORITY_LABELS } from "./tasks";
-import type { AssistantMessage, Evaluation } from "./types";
+import type { AssistantAttachment, AssistantMessage, Evaluation } from "./types";
 
 export const MAX_USER_MESSAGE = 8000;
 export const HISTORY_LIMIT = 40;
 export const TITLE_LENGTH = 60;
+
+export const ASSISTANT_BUCKET = "assistant";
+export const ASSISTANT_FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"];
+export const MAX_ATTACHMENTS = 3;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+// Gemini acepta hasta 20 MB por solicitud y los archivos van en base64 (+33%).
+export const INLINE_BUDGET_BYTES = 14 * 1024 * 1024;
+export const ATTACHMENT_ONLY_MESSAGE = "Revisa el archivo adjunto.";
+
+/** Valida los adjuntos que manda el navegador: solo rutas propias, tipos y tamaños permitidos. */
+export function parseAttachments(value: unknown, userId: string): AssistantAttachment[] | null {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > MAX_ATTACHMENTS) return null;
+  const result: AssistantAttachment[] = [];
+  for (const item of value) {
+    const { path, name, mime_type, size } = (item ?? {}) as Record<string, unknown>;
+    if (
+      typeof path !== "string" ||
+      !path.startsWith(`${userId}/`) ||
+      path.includes("..") ||
+      path.length > 300 ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof mime_type !== "string" ||
+      !ASSISTANT_FILE_TYPES.includes(mime_type) ||
+      typeof size !== "number" ||
+      !Number.isFinite(size) ||
+      size <= 0 ||
+      size > MAX_ATTACHMENT_BYTES
+    ) {
+      return null;
+    }
+    result.push({ path, name: Array.from(name.trim()).slice(0, 120).join(""), mime_type, size });
+  }
+  return result;
+}
+
+/** Elige qué adjuntos del historial reenviar a Gemini: primero los más recientes, sin pasar del presupuesto. */
+export function attachmentsToSend(history: Pick<AssistantMessage, "attachments">[], budget = INLINE_BUDGET_BYTES): Set<string> {
+  const chosen = new Set<string>();
+  let used = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    for (const file of history[i].attachments ?? []) {
+      if (used + file.size > budget) return chosen;
+      used += file.size;
+      chosen.add(file.path);
+    }
+  }
+  return chosen;
+}
 
 export function conversationTitle(message: string): string {
   const chars = Array.from(message.replace(/\s+/g, " ").trim());
@@ -150,6 +200,8 @@ export function systemPrompt(context: string, today: string, timeZone: string): 
     "No uses LaTeX ni signos $ para fórmulas: escríbelas en texto normal, por ejemplo (6.00 − 2.50) ÷ 0.50 = 7.00.",
     "No puedes modificar datos de la app: si te pide crear o cambiar algo, explícale dónde hacerlo en la app.",
     "También puedes ayudar con cualquier tema general: explicar materias, resolver ejercicios, redactar o planificar estudio.",
+    "Herramientas: puedes leer las páginas web cuyos enlaces te pase y ejecutar código Python; úsalo para cuentas exactas en ejercicios numéricos. Si adjunta fotos o PDF (por ejemplo un ejercicio o sus apuntes), analízalos.",
+    "No puedes buscar en Google ni navegar por tu cuenta: si te pide información reciente que no conoces, díselo y sugiérele pegarte un enlace.",
     `Fecha de hoy: ${today} (zona horaria ${timeZone}).`,
     "",
     "# Datos del usuario",
@@ -157,23 +209,46 @@ export function systemPrompt(context: string, today: string, timeZone: string): 
   ].join("\n");
 }
 
+export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+
 export interface GeminiContent {
   role: "user" | "model";
-  parts: { text: string }[];
+  parts: GeminiPart[];
 }
 
-export function toGeminiContents(history: Pick<AssistantMessage, "role" | "content">[]): GeminiContent[] {
-  return history.map((m) => ({ role: m.role, parts: [{ text: m.content }] }));
+type HistoryItem = Pick<AssistantMessage, "role" | "content"> & { files?: GeminiPart[]; skippedFiles?: string[] };
+
+export function toGeminiContents(history: HistoryItem[]): GeminiContent[] {
+  return history.map((m) => {
+    const note = m.skippedFiles?.length ? `\n\n[Archivos adjuntos antes, ya no disponibles: ${m.skippedFiles.join(", ")}]` : "";
+    return { role: m.role, parts: [...(m.files ?? []), { text: m.content + note }] };
+  });
+}
+
+type GeminiEventPart = {
+  text?: string;
+  thought?: boolean;
+  executableCode?: { code?: string };
+  codeExecutionResult?: { outcome?: string; output?: string };
+};
+
+function partText(part: GeminiEventPart): string {
+  if (part.thought) return "";
+  if (typeof part.text === "string") return part.text;
+  if (part.executableCode?.code) return `\n\n\`\`\`python\n${part.executableCode.code.trimEnd()}\n\`\`\`\n\n`;
+  if (part.codeExecutionResult) {
+    const ok = part.codeExecutionResult.outcome === "OUTCOME_OK";
+    const output = part.codeExecutionResult.output?.trimEnd() || (ok ? "(sin salida)" : "Error al ejecutar el código.");
+    return `**${ok ? "Resultado" : "Error"}:**\n\n\`\`\`text\n${output}\n\`\`\`\n\n`;
+  }
+  return "";
 }
 
 /** Extrae el texto de un evento SSE de `streamGenerateContent?alt=sse`. */
 export function textFromGeminiEvent(data: string): string {
   try {
-    const parsed = JSON.parse(data) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
-    return (parsed.candidates?.[0]?.content?.parts ?? [])
-      .filter((p) => !p.thought && typeof p.text === "string")
-      .map((p) => p.text)
-      .join("");
+    const parsed = JSON.parse(data) as { candidates?: { content?: { parts?: GeminiEventPart[] } }[] };
+    return (parsed.candidates?.[0]?.content?.parts ?? []).map(partText).join("");
   } catch {
     return "";
   }

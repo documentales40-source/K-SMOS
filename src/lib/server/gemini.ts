@@ -8,6 +8,12 @@ export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
+/** Gemini no permite ejecutar código si la conversación incluye un PDF; en ese caso solo se deja leer enlaces. */
+export function geminiTools(contents: GeminiContent[]) {
+  const hasPdf = contents.some((c) => c.parts.some((p) => "inlineData" in p && p.inlineData.mimeType === "application/pdf"));
+  return hasPdf ? [{ url_context: {} }] : [{ url_context: {} }, { code_execution: {} }];
+}
+
 function requestGemini(system: string, contents: GeminiContent[], signal?: AbortSignal): Promise<Response> {
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
@@ -16,6 +22,7 @@ function requestGemini(system: string, contents: GeminiContent[], signal?: Abort
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents,
+      tools: geminiTools(contents),
       generationConfig: { maxOutputTokens: 8192 },
     }),
     signal,

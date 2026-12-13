@@ -629,6 +629,11 @@ create table if not exists public.assistant_messages (
   content          text not null,
   created_at       timestamptz not null default now()
 );
+alter table public.assistant_messages
+  add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.assistant_messages drop constraint if exists assistant_messages_attachments_check;
+alter table public.assistant_messages add constraint assistant_messages_attachments_check
+  check (jsonb_typeof(attachments) = 'array' and jsonb_array_length(attachments) <= 3);
 alter table public.assistant_messages drop constraint if exists assistant_messages_content_check;
 alter table public.assistant_messages add constraint assistant_messages_content_check
   check (char_length(content) between 1 and 100000);
@@ -683,3 +688,25 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ---------- Storage: bucket privado "assistant" (fotos y PDF del chat, 10 MB por archivo) ----------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('assistant', 'assistant', false, 10485760,
+        array['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "assistant_files_select" on storage.objects;
+create policy "assistant_files_select" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'assistant' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "assistant_files_insert" on storage.objects;
+create policy "assistant_files_insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'assistant' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "assistant_files_delete" on storage.objects;
+create policy "assistant_files_delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'assistant' and (storage.foldername(name))[1] = auth.uid()::text);

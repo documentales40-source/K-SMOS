@@ -217,11 +217,19 @@ export interface AssistantConversation {
   updated_at: string;
 }
 
+export interface AssistantAttachment {
+  path: string;
+  name: string;
+  mime_type: string;
+  size: number;
+}
+
 export interface AssistantMessage {
   id: string;
   user_id: string;
   conversation_id: string;
   role: AssistantRole;
   content: string;
+  attachments: AssistantAttachment[];
   created_at: string;
 }

@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
+  ASSISTANT_BUCKET,
+  ATTACHMENT_ONLY_MESSAGE,
   HISTORY_LIMIT,
+  type GeminiPart,
   MAX_USER_MESSAGE,
   buildAssistantContext,
   conversationTitle,
+  attachmentsToSend,
   geminiErrorMessage,
+  parseAttachments,
   systemPrompt,
   textFromGeminiEvent,
   toGeminiContents,
@@ -13,12 +18,12 @@ import {
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
 import { isoDateInZone, safeTimeZone } from "@/lib/reminders";
 import { isGeminiConfigured, streamGemini } from "@/lib/server/gemini";
-import type { AssistantMessage } from "@/lib/types";
+import type { AssistantAttachment, AssistantMessage } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-type Body = { conversationId?: unknown; message?: unknown; timeZone?: unknown };
+type Body = { conversationId?: unknown; message?: unknown; timeZone?: unknown; attachments?: unknown };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY_ANSWER = "No pude generar una respuesta. Intenta reformular tu pregunta.";
@@ -26,6 +31,14 @@ const EMPTY_ANSWER = "No pude generar una respuesta. Intenta reformular tu pregu
 // Muy por encima de lo que caben en maxOutputTokens (8192), para no recortar respuestas guardadas.
 const MAX_SAVED_ANSWER = 100000;
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+
+/** Descarga un adjunto del bucket privado (con RLS) y lo convierte en una parte de Gemini. */
+async function inlineFile(client: SupabaseClient, file: AssistantAttachment): Promise<GeminiPart | null> {
+  const { data, error } = await client.storage.from(ASSISTANT_BUCKET).download(file.path);
+  if (error || !data) return null;
+  const bytes = Buffer.from(await data.arrayBuffer());
+  return { inlineData: { mimeType: file.mime_type, data: bytes.toString("base64") } };
+}
 
 /** Cliente de Supabase con el token del usuario: todas las consultas pasan por RLS. */
 async function userClient(request: Request): Promise<{ client: SupabaseClient; userId: string } | null> {
@@ -48,21 +61,24 @@ export async function POST(request: Request) {
   const { client, userId } = auth;
 
   const body = (await request.json().catch(() => ({}))) as Body;
-  const message = typeof body.message === "string" ? body.message.trim() : "";
-  if (!message || message.length > MAX_USER_MESSAGE) {
+  const attachments = parseAttachments(body.attachments, userId);
+  if (!attachments) return fail("Solo puedes adjuntar hasta 3 fotos o PDF de 10 MB cada uno.", 400);
+  const typed = typeof body.message === "string" ? body.message.trim() : "";
+  if (typed.length > MAX_USER_MESSAGE || (!typed && attachments.length === 0)) {
     return fail(`Escribe un mensaje de hasta ${MAX_USER_MESSAGE} caracteres.`, 400);
   }
+  const message = typed || ATTACHMENT_ONLY_MESSAGE;
   const requestedId = typeof body.conversationId === "string" && UUID.test(body.conversationId) ? body.conversationId : null;
   if (body.conversationId != null && !requestedId) return fail("Conversación inválida.", 400);
   const timeZone = safeTimeZone(typeof body.timeZone === "string" ? body.timeZone : null);
   const today = isoDateInZone(new Date(), timeZone);
 
   let conversationId = requestedId;
-  let history: Pick<AssistantMessage, "role" | "content">[] = [];
+  let history: Pick<AssistantMessage, "role" | "content" | "attachments">[] = [];
   if (conversationId) {
     const { data, error } = await client
       .from("assistant_messages")
-      .select("role, content, created_at")
+      .select("role, content, attachments, created_at")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(HISTORY_LIMIT);
@@ -77,7 +93,7 @@ export async function POST(request: Request) {
   } else {
     const { data, error } = await client
       .from("assistant_conversations")
-      .insert({ user_id: userId, title: conversationTitle(message) })
+      .insert({ user_id: userId, title: conversationTitle(typed || attachments[0].name) })
       .select("id")
       .single();
     if (error || !data) return fail("No se pudo crear la conversación.", 500);
@@ -87,7 +103,7 @@ export async function POST(request: Request) {
 
   const { data: userMessage, error: insertError } = await client
     .from("assistant_messages")
-    .insert({ user_id: userId, conversation_id: conversationId, role: "user", content: message })
+    .insert({ user_id: userId, conversation_id: conversationId, role: "user", content: message, attachments })
     .select("id")
     .single();
   if (insertError || !userMessage) {
@@ -100,18 +116,38 @@ export async function POST(request: Request) {
     else await client.from("assistant_messages").delete().eq("id", userMessage.id);
   };
 
+  const current = await Promise.all(attachments.map((file) => inlineFile(client, file)));
+  if (current.some((part) => !part)) {
+    await rollback();
+    return fail("No se pudo leer el archivo adjunto. Vuelve a adjuntarlo.", 400);
+  }
+  const keep = attachmentsToSend([...history, { attachments }]);
+  const pastFiles = await Promise.all(
+    history.map(async (m) => {
+      const files: GeminiPart[] = [];
+      const skippedFiles: string[] = [];
+      for (const file of m.attachments ?? []) {
+        const part = keep.has(file.path) ? await inlineFile(client, file) : null;
+        if (part) files.push(part);
+        else skippedFiles.push(file.name);
+      }
+      return { role: m.role, content: m.content, files, skippedFiles };
+    }),
+  );
+
   let gemini: Response;
   try {
     const snapshot = await createSupabaseRepository(client, userId).loadAll();
     const system = systemPrompt(buildAssistantContext(snapshot, today), today, timeZone);
-    gemini = await streamGemini(system, toGeminiContents([...history, { role: "user", content: message }]));
+    gemini = await streamGemini(system, toGeminiContents([...pastFiles, { role: "user", content: message, files: current as GeminiPart[] }]));
   } catch (error) {
     console.error("Error del asistente", error instanceof Error ? error.message : error);
     await rollback();
     return fail("No se pudo contactar a Gemini. Revisa tu conexión e inténtalo de nuevo.", 502);
   }
   if (!gemini.ok || !gemini.body) {
-    console.error("Gemini respondió", gemini.status);
+    const detail = (await gemini.text().catch(() => "")).slice(0, 300);
+    console.error("Gemini respondió", gemini.status, detail);
     await rollback();
     return fail(geminiErrorMessage(gemini.status), gemini.status === 429 ? 429 : 502);
   }
