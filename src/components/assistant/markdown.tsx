@@ -17,14 +17,7 @@ const components: Components = {
     </a>
   ),
   // Las imágenes no se cargan solas: una URL externa podría filtrar datos del chat a su servidor.
-  img: ({ src, alt }) =>
-    typeof src === "string" && /^https?:\/\//.test(src) ? (
-      <a href={src} target="_blank" rel="noopener noreferrer" className="font-medium text-nebula underline underline-offset-2">
-        {alt || "Ver imagen"}
-      </a>
-    ) : (
-      <span>{alt}</span>
-    ),
+  img: ({ alt }) => <span className="text-fg/75">[Imagen{alt ? `: ${alt}` : ""}]</span>,
   code: ({ children, className }) =>
     className ? (
       <code className={className}>{children}</code>
