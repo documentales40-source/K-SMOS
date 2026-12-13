@@ -115,7 +115,11 @@ export function buildAssistantContext(data: Snapshot, today: string): string {
     const subject = task.subject_id ? subjectsById.get(task.subject_id)?.name : null;
     lines.push(`- ${task.title}${subject ? ` [${subject}]` : ""} [id:${task.id}] · prioridad ${PRIORITY_LABELS[task.priority]} · avance ${task.progress}%${task.due_date ? ` · vence ${task.due_date}` : ""}${task.description ? ` · ${clip(task.description, 200)}` : ""}`);
   }
-  lines.push(`Tareas completadas: ${data.tasks.length - open.length}.`);
+  const finished = data.tasks.filter((t) => t.status === "completada");
+  lines.push(`Tareas completadas: ${finished.length}.`);
+  for (const task of finished.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 20)) {
+    lines.push(`- (completada) ${task.title} [id:${task.id}]${task.due_date ? ` · vencía ${task.due_date}` : ""}`);
+  }
 
   // Calendario
   lines.push("\n## Calendario (desde hace 30 días)");

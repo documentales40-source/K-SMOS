@@ -55,8 +55,8 @@ describe("buildAssistantContext", () => {
 
   it("lista solo tareas pendientes y cuenta las completadas", () => {
     expect(context).toContain("Guía 3 [Cálculo I] [id:t1] · prioridad Alta · avance 50% · vence 2026-12-03");
-    expect(context).not.toContain("- Hecha");
-    expect(context).toContain("Tareas completadas: 1.");
+    expect(context).toContain("Tareas completadas: 1.\n- (completada) Hecha [id:t2]");
+    expect(context.split("Tareas completadas")[0]).not.toContain("Hecha");
   });
 
   it("incluye eventos recientes y futuros, no los viejos", () => {
