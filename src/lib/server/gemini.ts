@@ -1,13 +1,14 @@
 import type { GeminiContent } from "@/lib/assistant";
 
-const DEFAULT_MODEL = "gemini-flash-latest";
+// Flash-Lite responde en ~1 s; los Flash completos pueden tardar más de 60 s (límite de Vercel).
+const DEFAULT_MODEL = "gemini-flash-lite-latest";
+const RETRY_DELAY_MS = 800;
 
 export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
-/** Pide a Gemini una respuesta en streaming (SSE). La clave solo vive en el servidor. */
-export function streamGemini(system: string, contents: GeminiContent[], signal?: AbortSignal): Promise<Response> {
+function requestGemini(system: string, contents: GeminiContent[], signal?: AbortSignal): Promise<Response> {
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
     method: "POST",
@@ -19,4 +20,13 @@ export function streamGemini(system: string, contents: GeminiContent[], signal?:
     }),
     signal,
   });
+}
+
+/** Pide a Gemini una respuesta en streaming (SSE). Reintenta una vez si Gemini está saturado. La clave solo vive en el servidor. */
+export async function streamGemini(system: string, contents: GeminiContent[], signal?: AbortSignal): Promise<Response> {
+  const first = await requestGemini(system, contents, signal);
+  if (first.status !== 500 && first.status !== 503) return first;
+  await first.body?.cancel();
+  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+  return requestGemini(system, contents, signal);
 }
