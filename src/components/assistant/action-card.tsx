@@ -7,7 +7,6 @@ import { useData } from "@/components/providers/data-provider";
 import { Button } from "@/components/ui/button";
 import { ENTITY_HREF, parseAction, type ActionEntity, type AssistantAction } from "@/lib/assistant-actions";
 import { cn } from "@/lib/cn";
-import { todayISO } from "@/lib/dates";
 import type { AssistantActionStatus } from "@/lib/types";
 
 type Data = ReturnType<typeof useData>;
@@ -65,16 +64,19 @@ export function PendingActionCard() {
 
 export function ActionCard({
   raw,
+  today,
   status,
   onResolve,
 }: {
   raw: string;
+  /** Fecha del mensaje: así un gasto sin fecha conserva el día en que se propuso. */
+  today: string;
   status?: AssistantActionStatus;
   /** Sin esta función (respuesta todavía llegando) los botones quedan desactivados. */
   onResolve?(action: AssistantAction | null): Promise<void>;
 }) {
   const data = useData();
-  const parsed = useMemo(() => parseAction(raw, data, todayISO()), [raw, data]);
+  const parsed = useMemo(() => parseAction(raw, data, today), [raw, data, today]);
   const [busy, setBusy] = useState<"confirm" | "cancel" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const Icon = parsed.ok ? ICONS[parsed.entity] : ListTodo;

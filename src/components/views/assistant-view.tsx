@@ -30,6 +30,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_USER_MESSAGE,
 } from "@/lib/assistant";
+import { toISODate, todayISO } from "@/lib/dates";
 import { MAX_ACTIONS, splitActions, type AssistantAction } from "@/lib/assistant-actions";
 import { cn } from "@/lib/cn";
 import { getSupabase } from "@/lib/supabase";
@@ -43,7 +44,7 @@ const SUGGESTIONS = [
   "Hazme un plan de estudio para mis próximas evaluaciones",
 ];
 
-type ChatMessage = Pick<AssistantMessage, "id" | "role" | "content" | "attachments" | "action_status">;
+type ChatMessage = Pick<AssistantMessage, "id" | "role" | "content" | "attachments" | "action_status" | "created_at">;
 type PendingQuestion = { content: string; attachments: AssistantAttachment[] };
 
 const formatSize = (bytes: number) =>
@@ -113,7 +114,7 @@ function AssistantChat({ userId }: { userId: string }) {
     async (conversationId: string) => {
       const { data, error } = await supabase
         .from("assistant_messages")
-        .select("id, role, content, attachments, action_status")
+        .select("id, role, content, attachments, action_status, created_at")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: false })
         .limit(1000);
@@ -177,6 +178,7 @@ function AssistantChat({ userId }: { userId: string }) {
                     content: row.content,
                     attachments: row.attachments ?? [],
                     action_status: row.action_status ?? {},
+                    created_at: row.created_at,
                   },
                 ],
           );
@@ -465,6 +467,7 @@ function AssistantChat({ userId }: { userId: string }) {
                 attachments={m.attachments}
                 onOpen={openAttachment}
                 actionStatus={m.action_status}
+                createdAt={m.created_at}
                 onResolveAction={sending ? undefined : (index, action) => resolveAction(m.id, index, action)}
               />
             ))}
@@ -696,6 +699,7 @@ function Bubble({
   attachments = [],
   onOpen,
   actionStatus,
+  createdAt,
   onResolveAction,
 }: {
   role: AssistantMessage["role"];
@@ -703,6 +707,7 @@ function Bubble({
   attachments?: AssistantAttachment[];
   onOpen?(file: AssistantAttachment): void;
   actionStatus?: Record<string, AssistantActionStatus>;
+  createdAt?: string;
   onResolveAction?(index: number, action: AssistantAction | null): Promise<void>;
 }) {
   if (role === "user") {
@@ -749,6 +754,7 @@ function Bubble({
             <ActionCard
               key={i}
               raw={segment.raw}
+              today={createdAt ? toISODate(new Date(createdAt)) : todayISO()}
               status={actionStatus?.[segment.index]}
               onResolve={onResolveAction && ((action) => onResolveAction(segment.index, action))}
             />
