@@ -400,7 +400,7 @@ function AssistantChat({ userId }: { userId: string }) {
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-nebula/15 bg-abyss/40">
           {active && <p className="truncate border-b border-nebula/10 px-4 py-3 text-sm font-semibold text-fg">{active.title}</p>}
           <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-5" aria-live="polite">
-            {showWelcome && <Welcome onPick={(text) => void send(text)} disabled={sending} />}
+            {showWelcome && <Welcome onPick={(text) => void send(text, files)} disabled={sending} />}
             {loadingMessages && (
               <div className="flex justify-center py-8 text-muted">
                 <Loader2 className="size-5 animate-spin" />
