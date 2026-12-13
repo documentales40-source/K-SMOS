@@ -125,7 +125,8 @@ function AssistantChat({ userId }: { userId: string }) {
   }, [supabase, userId]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: messages.length || streamText || pendingQuestion ? el.scrollHeight : 0 });
   }, [messages, streamText, pendingQuestion]);
 
   const openConversation = (id: string | null) => {
@@ -397,7 +398,7 @@ function Welcome({ onPick, disabled }: { onPick(text: string): void; disabled: b
           </button>
         ))}
       </div>
-      <p className="mt-5 text-xs leading-relaxed text-muted">
+      <p className="mt-5 text-[13px] leading-relaxed text-fg/75">
         Tus mensajes y un resumen de tus datos se envían a Google Gemini para responder. En el plan gratis, Google puede usarlos para mejorar sus modelos.
       </p>
     </div>
