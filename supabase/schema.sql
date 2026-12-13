@@ -605,3 +605,137 @@ begin
     alter publication supabase_realtime add table public.calendar_events;
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Asistente (Gemini): conversaciones y mensajes, privados por usuario
+-- ---------------------------------------------------------------------------
+create table if not exists public.assistant_conversations (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid()
+              references auth.users (id) on delete cascade,
+  title       text not null check (char_length(title) between 1 and 120),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists assistant_conversations_user_idx
+  on public.assistant_conversations (user_id, updated_at desc);
+
+create table if not exists public.assistant_messages (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null default auth.uid()
+                   references auth.users (id) on delete cascade,
+  conversation_id  uuid not null references public.assistant_conversations (id) on delete cascade,
+  role             text not null check (role in ('user', 'model')),
+  content          text not null,
+  created_at       timestamptz not null default now()
+);
+alter table public.assistant_messages
+  add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.assistant_messages drop constraint if exists assistant_messages_attachments_check;
+alter table public.assistant_messages add constraint assistant_messages_attachments_check
+  check (jsonb_typeof(attachments) = 'array' and jsonb_array_length(attachments) <= 3);
+alter table public.assistant_messages drop constraint if exists assistant_messages_content_check;
+alter table public.assistant_messages add constraint assistant_messages_content_check
+  check (char_length(content) between 1 and 100000);
+create index if not exists assistant_messages_conversation_idx
+  on public.assistant_messages (conversation_id, created_at);
+-- Propuestas de cambio del asistente: qué hizo el usuario con cada una ({"0": "done", "1": "cancelled"}).
+alter table public.assistant_messages
+  add column if not exists action_status jsonb not null default '{}'::jsonb;
+alter table public.assistant_messages drop constraint if exists assistant_messages_action_status_check;
+alter table public.assistant_messages add constraint assistant_messages_action_status_check
+  check (jsonb_typeof(action_status) = 'object');
+
+-- El mensaje debe pertenecer a una conversación del mismo usuario.
+create or replace function public.assistant_message_owner_check()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if not exists (
+    select 1 from public.assistant_conversations c
+    where c.id = new.conversation_id and c.user_id = new.user_id
+  ) then
+    raise exception 'conversation not found';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists assistant_message_owner_check on public.assistant_messages;
+create trigger assistant_message_owner_check
+  before insert or update on public.assistant_messages
+  for each row execute function public.assistant_message_owner_check();
+
+revoke all on public.assistant_conversations, public.assistant_messages from anon;
+grant select, insert, update, delete on public.assistant_conversations to authenticated;
+grant select, insert, delete on public.assistant_messages to authenticated;
+grant update (action_status) on public.assistant_messages to authenticated;
+alter table public.assistant_conversations enable row level security;
+alter table public.assistant_messages enable row level security;
+
+drop policy if exists "assistant_conversations_own" on public.assistant_conversations;
+create policy "assistant_conversations_own" on public.assistant_conversations
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+drop policy if exists "assistant_messages_own" on public.assistant_messages;
+create policy "assistant_messages_own" on public.assistant_messages
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- Marca una propuesta como confirmada o cancelada solo si nadie la resolvió antes (evita aplicarla dos veces
+-- desde dos dispositivos). Con p_status null se vuelve a dejar pendiente (si guardarla falló).
+create or replace function public.assistant_set_action(p_message uuid, p_index int, p_status text)
+returns boolean language plpgsql security invoker set search_path = public as $$
+declare changed int;
+begin
+  if p_index < 0 or p_index > 20 then raise exception 'invalid index'; end if;
+  if p_status is null then
+    update public.assistant_messages set action_status = action_status - p_index::text
+    where id = p_message and role = 'model';
+  elsif p_status in ('done', 'cancelled') then
+    update public.assistant_messages set action_status = action_status || jsonb_build_object(p_index::text, p_status)
+    where id = p_message and role = 'model' and not (action_status ? p_index::text);
+  else
+    raise exception 'invalid status';
+  end if;
+  get diagnostics changed = row_count;
+  return changed > 0;
+end $$;
+revoke all on function public.assistant_set_action(uuid, int, text) from public, anon;
+grant execute on function public.assistant_set_action(uuid, int, text) to authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['assistant_conversations', 'assistant_messages'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
+-- ---------- Storage: bucket privado "assistant" (fotos y PDF del chat, 10 MB por archivo) ----------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('assistant', 'assistant', false, 10485760,
+        array['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "assistant_files_select" on storage.objects;
+create policy "assistant_files_select" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'assistant' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "assistant_files_insert" on storage.objects;
+create policy "assistant_files_insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'assistant' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "assistant_files_delete" on storage.objects;
+create policy "assistant_files_delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'assistant' and (storage.foldername(name))[1] = auth.uid()::text);

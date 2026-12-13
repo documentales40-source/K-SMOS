@@ -206,3 +206,34 @@ export interface CalendarEvent {
 }
 
 export type NewCalendarEvent = Pick<CalendarEvent, "title" | "kind" | "date" | "start_time" | "location" | "notes">;
+
+export type AssistantRole = "user" | "model";
+
+export interface AssistantConversation {
+  id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssistantAttachment {
+  path: string;
+  name: string;
+  mime_type: string;
+  size: number;
+}
+
+export type AssistantActionStatus = "done" | "cancelled";
+
+export interface AssistantMessage {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  role: AssistantRole;
+  content: string;
+  attachments: AssistantAttachment[];
+  /** Qué hizo el usuario con cada propuesta de cambio, por posición ("0", "1"…). */
+  action_status: Record<string, AssistantActionStatus>;
+  created_at: string;
+}

@@ -1,10 +1,12 @@
-import { BookOpen, CalendarDays, CheckSquare, FolderOpen, Home, Trophy, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, CheckSquare, FolderOpen, Home, Sparkles, Trophy, Wallet, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
   label: string;
   shortLabel: string;
   icon: LucideIcon;
+  /** false: no va en la barra inferior del celular (se abre desde el encabezado). */
+  mobile?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -15,7 +17,10 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/recursos", label: "Banco de Recursos", shortLabel: "Recursos", icon: FolderOpen },
   { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet },
   { href: "/logros-y-metas", label: "Logros y Metas", shortLabel: "Logros", icon: Trophy },
+  { href: "/asistente", label: "Asistente IA", shortLabel: "Asistente", icon: Sparkles, mobile: false },
 ];
+
+export const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.mobile !== false);
 
 export function isActivePath(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
