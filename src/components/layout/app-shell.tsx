@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Cloud, HardDrive, LogOut } from "lucide-react";
+import { Cloud, HardDrive, LogOut, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { AcademicGoalsWatcher } from "@/components/goals/academic-goals-watcher";
 import { DataProvider, useData } from "@/components/providers/data-provider";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { BrandLoader, Logo } from "./logo";
-import { NAV_ITEMS, isActivePath } from "./nav-items";
+import { MOBILE_NAV_ITEMS, NAV_ITEMS, isActivePath } from "./nav-items";
 
 function SyncBadge() {
   const { user } = useAuth();
@@ -72,11 +72,24 @@ function Sidebar() {
 
 function MobileHeader() {
   const { signOut } = useAuth();
+  const pathname = usePathname();
+  const assistantActive = isActivePath(pathname, "/asistente");
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between border-b border-nebula/15 bg-canvas/80 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
       <Logo tagline={false} />
       <div className="flex items-center gap-1">
         <SyncBadge />
+        <Link
+          href="/asistente"
+          aria-label="Asistente IA"
+          aria-current={assistantActive ? "page" : undefined}
+          className={cn(
+            "inline-flex size-10 items-center justify-center rounded-xl transition-colors",
+            assistantActive ? "bg-pulse/15 text-pulse ring-1 ring-pulse/30" : "text-nebula hover:bg-nebula/10",
+          )}
+        >
+          <Sparkles className="size-5" />
+        </Link>
         <IconButton label="Cerrar sesión" onClick={() => void signOut()}>
           <LogOut className="size-5" />
         </IconButton>
@@ -93,7 +106,7 @@ function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-nebula/15 bg-abyss/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <ul className="grid grid-cols-7">
-        {NAV_ITEMS.map((item) => {
+        {MOBILE_NAV_ITEMS.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
             <li key={item.href}>

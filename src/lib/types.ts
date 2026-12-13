@@ -206,3 +206,22 @@ export interface CalendarEvent {
 }
 
 export type NewCalendarEvent = Pick<CalendarEvent, "title" | "kind" | "date" | "start_time" | "location" | "notes">;
+
+export type AssistantRole = "user" | "model";
+
+export interface AssistantConversation {
+  id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  role: AssistantRole;
+  content: string;
+  created_at: string;
+}

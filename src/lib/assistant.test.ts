@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildAssistantContext,
+  conversationTitle,
+  geminiErrorMessage,
+  systemPrompt,
+  textFromGeminiEvent,
+  toGeminiContents,
+} from "./assistant";
+import type { Snapshot } from "./data/repository";
+
+const base = { user_id: "u", created_at: "2026-11-01T00:00:00Z" };
+
+const snapshot = (overrides: Partial<Snapshot> = {}): Snapshot => ({
+  cycles: [{ ...base, id: "c1", name: "Ciclo 2", is_active: true }],
+  subjects: [{ ...base, id: "s1", cycle_id: "c1", name: "Cálculo I", code: "MAT1", color: "#fff", uv: 4, final_grade: null }],
+  evaluations: [
+    { ...base, id: "e1", subject_id: "s1", name: "Parcial 1", weight: 30, grade: 8, due_date: "2026-11-20" },
+    { ...base, id: "e2", subject_id: "s1", name: "Parcial 2", weight: 30, grade: null, due_date: "2026-12-05" },
+  ],
+  tasks: [
+    { ...base, id: "t1", subject_id: "s1", title: "Guía 3", description: null, due_date: "2026-12-03", priority: "alta", progress: 50, status: "en_progreso" },
+    { ...base, id: "t2", subject_id: null, title: "Hecha", description: null, due_date: null, priority: "baja", progress: 100, status: "completada" },
+  ],
+  resources: [],
+  transactions: [
+    { ...base, id: "x1", type: "ingreso", amount: 100, category: "Trabajo / Mesada", description: null, date: "2026-12-01" },
+    { ...base, id: "x2", type: "gasto", amount: 12.5, category: "Alimentación", description: "Almuerzo", date: "2026-12-02" },
+  ],
+  budgets: [{ ...base, id: "b1", category: "Alimentación", monthly_limit: 50, month: "2026-12" }],
+  savingsGoals: [],
+  academicTargets: [],
+  goals: [],
+  achievements: [],
+  calendarEvents: [
+    { ...base, id: "ev1", title: "Cumple de Ana", kind: "cumpleanos", date: "2026-12-10", start_time: "18:00:00", location: "Casa", notes: null },
+    { ...base, id: "ev2", title: "Viejo", kind: "otro", date: "2026-09-01", start_time: null, location: null, notes: null },
+  ],
+  ...overrides,
+});
+
+describe("buildAssistantContext", () => {
+  const context = buildAssistantContext(snapshot(), "2026-12-02");
+
+  it("incluye notas, promedios y CUM", () => {
+    expect(context).toContain('Ciclo "Ciclo 2" (ACTIVO)');
+    expect(context).toContain("Cálculo I (MAT1) · 4 UV · nota: 8.00");
+    expect(context).toContain("Parcial 2: 30% · nota sin nota · fecha 2026-12-05");
+    expect(context).toContain("CUM (promedio global de carrera): 8.00");
+  });
+
+  it("lista solo tareas pendientes y cuenta las completadas", () => {
+    expect(context).toContain("Guía 3 [Cálculo I] · prioridad Alta · avance 50% · vence 2026-12-03");
+    expect(context).not.toContain("- Hecha");
+    expect(context).toContain("Tareas completadas: 1.");
+  });
+
+  it("incluye eventos recientes y futuros, no los viejos", () => {
+    expect(context).toContain("2026-12-10: Cumpleaños: Cumple de Ana a las 18:00 en Casa");
+    expect(context).not.toContain("Viejo");
+  });
+
+  it("resume las finanzas del mes y los presupuestos", () => {
+    expect(context).toContain("mes actual 2026-12");
+    expect(context).toContain("Presupuesto Alimentación: gastado $12.50 de $50.00 (25%)");
+    expect(context).toContain("Almuerzo");
+  });
+
+  it("funciona sin datos", () => {
+    const empty = buildAssistantContext(
+      snapshot({ cycles: [], subjects: [], evaluations: [], tasks: [], transactions: [], budgets: [], calendarEvents: [] }),
+      "2026-12-02",
+    );
+    expect(empty).toContain("Sin ciclos registrados.");
+    expect(empty).toContain("Sin metas.");
+  });
+});
+
+describe("helpers", () => {
+  it("crea títulos cortos", () => {
+    expect(conversationTitle("  hola\n mundo ")).toBe("hola mundo");
+    expect(conversationTitle("a".repeat(100))).toHaveLength(60);
+  });
+
+  it("convierte el historial al formato de Gemini", () => {
+    expect(toGeminiContents([{ role: "user", content: "hola" }])).toEqual([{ role: "user", parts: [{ text: "hola" }] }]);
+  });
+
+  it("extrae el texto de los eventos SSE e ignora los pensamientos", () => {
+    const event = JSON.stringify({ candidates: [{ content: { parts: [{ text: "x", thought: true }, { text: "Hola" }, { thoughtSignature: "z" }] } }] });
+    expect(textFromGeminiEvent(event)).toBe("Hola");
+    expect(textFromGeminiEvent("no json")).toBe("");
+  });
+
+  it("explica los errores de Gemini", () => {
+    expect(geminiErrorMessage(429)).toMatch(/límite/);
+    expect(geminiErrorMessage(503)).toMatch(/no está disponible/);
+  });
+
+  it("incluye la fecha y los datos en el prompt", () => {
+    const prompt = systemPrompt("DATOS", "2026-12-02", "America/El_Salvador");
+    expect(prompt).toContain("2026-12-02");
+    expect(prompt).toContain("DATOS");
+  });
+});
