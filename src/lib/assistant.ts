@@ -12,8 +12,8 @@ export const HISTORY_LIMIT = 40;
 export const TITLE_LENGTH = 60;
 
 export function conversationTitle(message: string): string {
-  const clean = message.replace(/\s+/g, " ").trim();
-  return clean.length > TITLE_LENGTH ? `${clean.slice(0, TITLE_LENGTH - 1).trimEnd()}…` : clean || "Conversación";
+  const chars = Array.from(message.replace(/\s+/g, " ").trim());
+  return chars.length > TITLE_LENGTH ? `${chars.slice(0, TITLE_LENGTH - 1).join("").trimEnd()}…` : chars.join("") || "Conversación";
 }
 
 const grade = (value: number | null) => (value === null ? "sin nota" : formatGrade(value));

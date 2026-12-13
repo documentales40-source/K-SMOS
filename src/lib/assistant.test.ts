@@ -80,6 +80,9 @@ describe("helpers", () => {
   it("crea títulos cortos", () => {
     expect(conversationTitle("  hola\n mundo ")).toBe("hola mundo");
     expect(conversationTitle("a".repeat(100))).toHaveLength(60);
+    const emojiTitle = conversationTitle("a".repeat(58) + "😀".repeat(5));
+    expect(emojiTitle).toBe("a".repeat(58) + "😀…");
+    expect(emojiTitle.isWellFormed()).toBe(true);
   });
 
   it("convierte el historial al formato de Gemini", () => {
