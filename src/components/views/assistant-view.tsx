@@ -23,6 +23,7 @@ import {
   ASSISTANT_BUCKET,
   ASSISTANT_FILE_TYPES,
   ATTACHMENT_ONLY_MESSAGE,
+  INLINE_BUDGET_BYTES,
   MAX_ATTACHMENTS,
   MAX_ATTACHMENT_BYTES,
   MAX_USER_MESSAGE,
@@ -212,6 +213,8 @@ function AssistantChat({ userId }: { userId: string }) {
     if (invalid) setError(`"${invalid.name}" no es una foto (PNG, JPG, WEBP, HEIC) ni un PDF.`);
     else if (tooBig) setError(`"${tooBig.name}" pesa más de 10 MB.`);
     else if (files.length + list.length > MAX_ATTACHMENTS) setError(`Puedes adjuntar hasta ${MAX_ATTACHMENTS} archivos por mensaje.`);
+    else if ([...files, ...list].reduce((sum, f) => sum + f.size, 0) > INLINE_BUDGET_BYTES)
+      setError("Los archivos de un mensaje pueden sumar hasta 14 MB.");
     else {
       setError(null);
       setFiles((current) => [...current, ...list]);

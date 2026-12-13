@@ -146,6 +146,8 @@ describe("herramientas y adjuntos", () => {
     expect(parseAttachments([file("u1/a.png", 11 * 1024 * 1024)], "u1")).toBeNull();
     expect(parseAttachments([1, 2, 3, 4].map((n) => file(`u1/${n}.png`)), "u1")).toBeNull();
     expect(parseAttachments("x", "u1")).toBeNull();
+    const mb = 1024 * 1024;
+    expect(parseAttachments([file("u1/a.pdf", 9 * mb), file("u1/b.pdf", 9 * mb)], "u1")).toBeNull();
   });
 
   it("reenvía primero los adjuntos más recientes sin pasar del presupuesto", () => {

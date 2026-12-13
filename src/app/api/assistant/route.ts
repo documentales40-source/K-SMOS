@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as Body;
   const attachments = parseAttachments(body.attachments, userId);
-  if (!attachments) return fail("Solo puedes adjuntar hasta 3 fotos o PDF de 10 MB cada uno.", 400);
+  if (!attachments) return fail("Puedes adjuntar hasta 3 fotos o PDF de 10 MB cada uno y 14 MB en total.", 400);
   const typed = typeof body.message === "string" ? body.message.trim() : "";
   if (typed.length > MAX_USER_MESSAGE || (!typed && attachments.length === 0)) {
     return fail(`Escribe un mensaje de hasta ${MAX_USER_MESSAGE} caracteres.`, 400);

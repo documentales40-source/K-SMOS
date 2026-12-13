@@ -44,7 +44,7 @@ export function parseAttachments(value: unknown, userId: string): AssistantAttac
     }
     result.push({ path, name: Array.from(name.trim()).slice(0, 120).join(""), mime_type, size });
   }
-  return result;
+  return result.reduce((sum, f) => sum + f.size, 0) > INLINE_BUDGET_BYTES ? null : result;
 }
 
 /** Elige qué adjuntos del historial reenviar a Gemini: primero los más recientes, sin pasar del presupuesto. */
