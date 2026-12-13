@@ -639,6 +639,12 @@ alter table public.assistant_messages add constraint assistant_messages_content_
   check (char_length(content) between 1 and 100000);
 create index if not exists assistant_messages_conversation_idx
   on public.assistant_messages (conversation_id, created_at);
+-- Propuestas de cambio del asistente: qué hizo el usuario con cada una ({"0": "done", "1": "cancelled"}).
+alter table public.assistant_messages
+  add column if not exists action_status jsonb not null default '{}'::jsonb;
+alter table public.assistant_messages drop constraint if exists assistant_messages_action_status_check;
+alter table public.assistant_messages add constraint assistant_messages_action_status_check
+  check (jsonb_typeof(action_status) = 'object');
 
 -- El mensaje debe pertenecer a una conversación del mismo usuario.
 create or replace function public.assistant_message_owner_check()
@@ -661,6 +667,7 @@ create trigger assistant_message_owner_check
 revoke all on public.assistant_conversations, public.assistant_messages from anon;
 grant select, insert, update, delete on public.assistant_conversations to authenticated;
 grant select, insert, delete on public.assistant_messages to authenticated;
+grant update (action_status) on public.assistant_messages to authenticated;
 alter table public.assistant_conversations enable row level security;
 alter table public.assistant_messages enable row level security;
 
@@ -675,6 +682,28 @@ create policy "assistant_messages_own" on public.assistant_messages
   for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+-- Marca una propuesta como confirmada o cancelada solo si nadie la resolvió antes (evita aplicarla dos veces
+-- desde dos dispositivos). Con p_status null se vuelve a dejar pendiente (si guardarla falló).
+create or replace function public.assistant_set_action(p_message uuid, p_index int, p_status text)
+returns boolean language plpgsql security invoker set search_path = public as $$
+declare changed int;
+begin
+  if p_index < 0 or p_index > 20 then raise exception 'invalid index'; end if;
+  if p_status is null then
+    update public.assistant_messages set action_status = action_status - p_index::text
+    where id = p_message and role = 'model';
+  elsif p_status in ('done', 'cancelled') then
+    update public.assistant_messages set action_status = action_status || jsonb_build_object(p_index::text, p_status)
+    where id = p_message and role = 'model' and not (action_status ? p_index::text);
+  else
+    raise exception 'invalid status';
+  end if;
+  get diagnostics changed = row_count;
+  return changed > 0;
+end $$;
+revoke all on function public.assistant_set_action(uuid, int, text) from public, anon;
+grant execute on function public.assistant_set_action(uuid, int, text) to authenticated;
 
 do $$
 declare t text;

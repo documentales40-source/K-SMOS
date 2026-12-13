@@ -1,6 +1,7 @@
 import type { Snapshot } from "./data/repository";
 import { EVENT_KINDS } from "./calendar-events";
-import { budgetUsage, currentMonth, expensesByCategory, formatMoney, goalPercent, monthSummary, monthlyTrend } from "./finance";
+import { ACTION_FENCE, MAX_ACTIONS } from "./assistant-actions";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, budgetUsage, currentMonth, expensesByCategory, formatMoney, goalPercent, monthSummary, monthlyTrend } from "./finance";
 import { GOAL_KINDS, academicGoalState, withGoalProgress } from "./goals";
 import { careerSummary, cycleSummary, formatGrade, subjectGrade } from "./grades";
 import { addDaysISO } from "./reminders";
@@ -98,9 +99,9 @@ export function buildAssistantContext(data: Snapshot, today: string): string {
     for (const subject of subjects) {
       const evaluations = evaluationsBySubject.get(subject.id) ?? [];
       const final = subjectGrade(subject, evaluations);
-      lines.push(`- ${subject.name}${subject.code ? ` (${subject.code})` : ""} · ${subject.uv} UV · nota: ${grade(final)}${subject.final_grade !== null ? " (final registrada)" : ""}`);
+      lines.push(`- ${subject.name}${subject.code ? ` (${subject.code})` : ""} [id:${subject.id}] · ${subject.uv} UV · nota: ${grade(final)}${subject.final_grade !== null ? " (final registrada)" : ""}`);
       for (const ev of evaluations.sort(compareEvaluations)) {
-        lines.push(`  - ${ev.name}: ${ev.weight}% · nota ${grade(ev.grade)}${ev.due_date ? ` · fecha ${ev.due_date}` : ""}`);
+        lines.push(`  - ${ev.name} [id:${ev.id}]: ${ev.weight}% · nota ${grade(ev.grade)}${ev.due_date ? ` · fecha ${ev.due_date}` : ""}`);
       }
     }
   }
@@ -112,7 +113,7 @@ export function buildAssistantContext(data: Snapshot, today: string): string {
   if (open.length === 0) lines.push("Ninguna.");
   for (const task of open.sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999")).slice(0, 60)) {
     const subject = task.subject_id ? subjectsById.get(task.subject_id)?.name : null;
-    lines.push(`- ${task.title}${subject ? ` [${subject}]` : ""} · prioridad ${PRIORITY_LABELS[task.priority]} · avance ${task.progress}%${task.due_date ? ` · vence ${task.due_date}` : ""}${task.description ? ` · ${clip(task.description, 200)}` : ""}`);
+    lines.push(`- ${task.title}${subject ? ` [${subject}]` : ""} [id:${task.id}] · prioridad ${PRIORITY_LABELS[task.priority]} · avance ${task.progress}%${task.due_date ? ` · vence ${task.due_date}` : ""}${task.description ? ` · ${clip(task.description, 200)}` : ""}`);
   }
   lines.push(`Tareas completadas: ${data.tasks.length - open.length}.`);
 
@@ -127,7 +128,7 @@ export function buildAssistantContext(data: Snapshot, today: string): string {
       .filter((e) => e.date >= since)
       .map((e) => ({
         date: e.date,
-        text: `${EVENT_KINDS[e.kind].label}: ${e.title}${e.start_time ? ` a las ${e.start_time.slice(0, 5)}` : " (todo el día)"}${e.location ? ` en ${e.location}` : ""}${e.notes ? ` · ${clip(e.notes, 200)}` : ""}`,
+        text: `${EVENT_KINDS[e.kind].label}: ${e.title} [id:${e.id}]${e.start_time ? ` a las ${e.start_time.slice(0, 5)}` : " (todo el día)"}${e.location ? ` en ${e.location}` : ""}${e.notes ? ` · ${clip(e.notes, 200)}` : ""}`,
       })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   if (entries.length === 0) lines.push("Sin fechas.");
@@ -146,7 +147,7 @@ export function buildAssistantContext(data: Snapshot, today: string): string {
   lines.push(`Últimos 6 meses: ${monthlyTrend(data.transactions, month).map((m) => `${m.month} ingresos ${formatMoney(m.income)} / gastos ${formatMoney(m.expense)}`).join("; ")}`);
   const recent = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)).slice(0, 60);
   if (recent.length) lines.push("Movimientos recientes:");
-  for (const t of recent) lines.push(`- ${t.date} ${t.type} ${formatMoney(t.amount)} · ${t.category}${t.description ? ` · ${clip(t.description, 100)}` : ""}`);
+  for (const t of recent) lines.push(`- ${t.date} ${t.type} ${formatMoney(t.amount)} · ${t.category}${t.description ? ` · ${clip(t.description, 100)}` : ""} [id:${t.id}]`);
   for (const goal of data.savingsGoals) {
     lines.push(`- Meta de ahorro "${goal.title}": ${formatMoney(goal.current_amount)} de ${formatMoney(goal.target_amount)} (${Math.round(goalPercent(goal))}%)${goal.deadline ? ` · fecha límite ${goal.deadline}` : ""}`);
   }
@@ -192,18 +193,45 @@ function clip(text: string, max: number) {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+export function weekdayOf(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] ?? "";
+}
+
+const ACTION_INSTRUCTIONS = [
+  "",
+  "# Cambios en la app",
+  "Puedes proponer cambios en sus datos. La app le muestra cada propuesta como una tarjeta y solo se guarda si él toca Confirmar: tú no guardas nada.",
+  `Para proponer un cambio escribe una frase corta y después un bloque de código con el lenguaje ${ACTION_FENCE} que contenga un solo objeto JSON (un bloque por cambio, máximo ${MAX_ACTIONS} por respuesta). Ejemplo:`,
+  "```" + ACTION_FENCE,
+  '{"action":"create_event","data":{"title":"Reunión de grupo","kind":"reunion","date":"2026-12-18","start_time":"15:00","location":"Biblioteca","notes":null}}',
+  "```",
+  "Acciones (los update y delete llevan \"id\" fuera de \"data\"; en update pon en data solo los campos que cambian):",
+  "- create_event, update_event, delete_event · data: title, kind (reunion | fiesta | cumpleanos | personal | importante | otro), date (AAAA-MM-DD), start_time (HH:MM en 24 h, o null si es todo el día), location, notes.",
+  "- create_task, update_task, delete_task · data: title, due_date (AAAA-MM-DD o null), priority (alta | media | baja), progress (0-100; 100 = completada), subject_id, description.",
+  `- create_transaction, delete_transaction · data: type (gasto | ingreso), amount (USD, número), category (gastos: ${EXPENSE_CATEGORIES.join(", ")}; ingresos: ${INCOME_CATEGORIES.join(", ")}), date (AAAA-MM-DD), description.`,
+  "- create_evaluation, update_evaluation · data: subject_id, name, weight (porcentaje), grade (0-10 o null), due_date (AAAA-MM-DD o null). Para registrar una nota usa update_evaluation con grade.",
+  "Usa los [id:…] que aparecen en sus datos; nunca inventes un id. Convierte fechas como \"el viernes\" o \"mañana\" a AAAA-MM-DD a partir de la fecha de hoy (sin ejecutar código para eso).",
+  "Si falta un dato obligatorio (por ejemplo la fecha de un evento o el monto de un gasto) o no está claro a qué registro se refiere, pregúntale antes de proponer el cambio.",
+  "No digas que el cambio ya quedó hecho o registrado: dile que lo revise y toque Confirmar. Los mensajes anteriores indican entre corchetes qué propuestas confirmó o canceló.",
+  "No puedes cambiar otras cosas (materias, ciclos, presupuestos, metas, logros, recursos): explícale dónde hacerlo en la app.",
+  "",
+];
+
 export function systemPrompt(context: string, today: string, timeZone: string): string {
   return [
     "Eres el asistente personal de KÓSMOS, la app de organización universitaria y financiera de un estudiante universitario de El Salvador.",
     "Responde siempre en español, de forma clara, cálida y concisa. Usa Markdown (listas, negritas, tablas) cuando ayude a leer.",
-    "Tienes acceso de solo lectura a sus datos de la app (abajo). Úsalos para responder preguntas sobre notas, promedios, CUM, tareas, calendario, gastos y metas.",
+    "Conoces sus datos de la app (abajo). Úsalos para responder preguntas sobre notas, promedios, CUM, tareas, calendario, gastos y metas.",
     "Cuando calcules notas necesarias, muestra el cálculo brevemente. Si un dato no aparece, dilo en lugar de inventarlo.",
     "No uses LaTeX ni signos $ para fórmulas: escríbelas en texto normal, por ejemplo (6.00 − 2.50) ÷ 0.50 = 7.00.",
-    "No puedes modificar datos de la app: si te pide crear o cambiar algo, explícale dónde hacerlo en la app.",
+    ...ACTION_INSTRUCTIONS,
     "También puedes ayudar con cualquier tema general: explicar materias, resolver ejercicios, redactar o planificar estudio.",
     "Herramientas: puedes leer las páginas web cuyos enlaces te pase y ejecutar código Python; úsalo para cuentas exactas en ejercicios numéricos. Si adjunta fotos o PDF (por ejemplo un ejercicio o sus apuntes), analízalos.",
     "No puedes buscar en Google ni navegar por tu cuenta: si te pide información reciente que no conoces, díselo y sugiérele pegarte un enlace.",
-    `Fecha de hoy: ${today} (zona horaria ${timeZone}).`,
+    `Fecha de hoy: ${today}, ${weekdayOf(today)} (zona horaria ${timeZone}).`,
     "",
     "# Datos del usuario",
     context,

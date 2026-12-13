@@ -224,6 +224,8 @@ export interface AssistantAttachment {
   size: number;
 }
 
+export type AssistantActionStatus = "done" | "cancelled";
+
 export interface AssistantMessage {
   id: string;
   user_id: string;
@@ -231,5 +233,7 @@ export interface AssistantMessage {
   role: AssistantRole;
   content: string;
   attachments: AssistantAttachment[];
+  /** Qué hizo el usuario con cada propuesta de cambio, por posición ("0", "1"…). */
+  action_status: Record<string, AssistantActionStatus>;
   created_at: string;
 }

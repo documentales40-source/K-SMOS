@@ -48,19 +48,19 @@ describe("buildAssistantContext", () => {
 
   it("incluye notas, promedios y CUM", () => {
     expect(context).toContain('Ciclo "Ciclo 2" (ACTIVO)');
-    expect(context).toContain("Cálculo I (MAT1) · 4 UV · nota: 8.00");
-    expect(context).toContain("Parcial 2: 30% · nota sin nota · fecha 2026-12-05");
+    expect(context).toContain("Cálculo I (MAT1) [id:s1] · 4 UV · nota: 8.00");
+    expect(context).toContain("Parcial 2 [id:e2]: 30% · nota sin nota · fecha 2026-12-05");
     expect(context).toContain("CUM (promedio global de carrera): 8.00");
   });
 
   it("lista solo tareas pendientes y cuenta las completadas", () => {
-    expect(context).toContain("Guía 3 [Cálculo I] · prioridad Alta · avance 50% · vence 2026-12-03");
+    expect(context).toContain("Guía 3 [Cálculo I] [id:t1] · prioridad Alta · avance 50% · vence 2026-12-03");
     expect(context).not.toContain("- Hecha");
     expect(context).toContain("Tareas completadas: 1.");
   });
 
   it("incluye eventos recientes y futuros, no los viejos", () => {
-    expect(context).toContain("2026-12-10: Cumpleaños: Cumple de Ana a las 18:00 en Casa");
+    expect(context).toContain("2026-12-10: Cumpleaños: Cumple de Ana [id:ev1] a las 18:00 en Casa");
     expect(context).not.toContain("Viejo");
   });
 

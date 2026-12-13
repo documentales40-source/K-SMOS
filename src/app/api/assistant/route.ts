@@ -15,6 +15,7 @@ import {
   textFromGeminiEvent,
   toGeminiContents,
 } from "@/lib/assistant";
+import { actionStatusNote } from "@/lib/assistant-actions";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
 import { isoDateInZone, safeTimeZone } from "@/lib/reminders";
 import { isGeminiConfigured, streamGemini } from "@/lib/server/gemini";
@@ -74,11 +75,11 @@ export async function POST(request: Request) {
   const today = isoDateInZone(new Date(), timeZone);
 
   let conversationId = requestedId;
-  let history: Pick<AssistantMessage, "role" | "content" | "attachments">[] = [];
+  let history: Pick<AssistantMessage, "role" | "content" | "attachments" | "action_status">[] = [];
   if (conversationId) {
     const { data, error } = await client
       .from("assistant_messages")
-      .select("role, content, attachments, created_at")
+      .select("role, content, attachments, action_status, created_at")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(HISTORY_LIMIT);
@@ -131,7 +132,8 @@ export async function POST(request: Request) {
         if (part) files.push(part);
         else skippedFiles.push(file.name);
       }
-      return { role: m.role, content: m.content, files, skippedFiles };
+      const content = m.role === "model" ? m.content + actionStatusNote(m.content, m.action_status) : m.content;
+      return { role: m.role, content, files, skippedFiles };
     }),
   );
 

@@ -15,7 +15,9 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { ActionCard, PendingActionCard, applyAssistantAction } from "@/components/assistant/action-card";
 import { Markdown } from "@/components/assistant/markdown";
+import { useData } from "@/components/providers/data-provider";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/card";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
@@ -28,10 +30,11 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_USER_MESSAGE,
 } from "@/lib/assistant";
+import { MAX_ACTIONS, splitActions, type AssistantAction } from "@/lib/assistant-actions";
 import { cn } from "@/lib/cn";
 import { getSupabase } from "@/lib/supabase";
 import { safeFileName } from "@/lib/resources";
-import type { AssistantAttachment, AssistantConversation, AssistantMessage } from "@/lib/types";
+import type { AssistantActionStatus, AssistantAttachment, AssistantConversation, AssistantMessage } from "@/lib/types";
 
 const SUGGESTIONS = [
   "¿Qué tengo pendiente esta semana?",
@@ -40,7 +43,7 @@ const SUGGESTIONS = [
   "Hazme un plan de estudio para mis próximas evaluaciones",
 ];
 
-type ChatMessage = Pick<AssistantMessage, "id" | "role" | "content" | "attachments">;
+type ChatMessage = Pick<AssistantMessage, "id" | "role" | "content" | "attachments" | "action_status">;
 type PendingQuestion = { content: string; attachments: AssistantAttachment[] };
 
 const formatSize = (bytes: number) =>
@@ -75,6 +78,7 @@ export function AssistantView() {
 
 function AssistantChat({ userId }: { userId: string }) {
   const supabase = getSupabase()!;
+  const data = useData();
   const [conversations, setConversations] = useState<AssistantConversation[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -109,7 +113,7 @@ function AssistantChat({ userId }: { userId: string }) {
     async (conversationId: string) => {
       const { data, error } = await supabase
         .from("assistant_messages")
-        .select("id, role, content, attachments")
+        .select("id, role, content, attachments, action_status")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: false })
         .limit(1000);
@@ -172,9 +176,23 @@ function AssistantChat({ userId }: { userId: string }) {
                     role: row.role,
                     content: row.content,
                     attachments: row.attachments ?? [],
+                    action_status: row.action_status ?? {},
                   },
                 ],
           );
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "assistant_messages",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          const row = payload.new as AssistantMessage;
+          setMessages((list) => list.map((m) => (m.id === row.id ? { ...m, action_status: row.action_status ?? {} } : m)));
         },
       )
       .subscribe();
@@ -331,6 +349,39 @@ function AssistantChat({ userId }: { userId: string }) {
     }
   };
 
+  const setActionStatus = (messageId: string, index: number, value: AssistantActionStatus | null) =>
+    setMessages((list) =>
+      list.map((m) => {
+        if (m.id !== messageId) return m;
+        const next = { ...m.action_status };
+        if (value) next[index] = value;
+        else delete next[index];
+        return { ...m, action_status: next };
+      }),
+    );
+
+  // Primero se marca la propuesta (solo una vez, aunque se confirme desde 2 dispositivos) y luego se guarda el cambio.
+  const resolveAction = async (messageId: string, index: number, action: AssistantAction | null) => {
+    const status: AssistantActionStatus = action ? "done" : "cancelled";
+    const mark = (value: AssistantActionStatus | null) =>
+      supabase.rpc("assistant_set_action", { p_message: messageId, p_index: index, p_status: value });
+    const { data: claimed, error: markError } = await mark(status);
+    if (markError) throw new Error("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+    if (!claimed) {
+      if (activeRef.current) await loadMessages(activeRef.current);
+      throw new Error("Esta propuesta ya se resolvió en otro dispositivo.");
+    }
+    setActionStatus(messageId, index, status);
+    if (!action) return;
+    try {
+      await applyAssistantAction(data, action);
+    } catch (err) {
+      await mark(null);
+      setActionStatus(messageId, index, null);
+      throw err instanceof Error ? err : new Error(String(err));
+    }
+  };
+
   const openAttachment = async (file: AssistantAttachment) => {
     if (!file.path) return;
     // La pestaña se abre antes de pedir la URL firmada para que el navegador no la bloquee.
@@ -407,7 +458,15 @@ function AssistantChat({ userId }: { userId: string }) {
               </div>
             )}
             {messages.map((m) => (
-              <Bubble key={m.id} role={m.role} content={m.content} attachments={m.attachments} onOpen={openAttachment} />
+              <Bubble
+                key={m.id}
+                role={m.role}
+                content={m.content}
+                attachments={m.attachments}
+                onOpen={openAttachment}
+                actionStatus={m.action_status}
+                onResolveAction={sending ? undefined : (index, action) => resolveAction(m.id, index, action)}
+              />
             ))}
             {pendingQuestion && <Bubble role="user" content={pendingQuestion.content} attachments={pendingQuestion.attachments} />}
             {streamText !== null && (streamText ? <Bubble role="model" content={streamText} /> : <Thinking label={status} />)}
@@ -636,11 +695,15 @@ function Bubble({
   content,
   attachments = [],
   onOpen,
+  actionStatus,
+  onResolveAction,
 }: {
   role: AssistantMessage["role"];
   content: string;
   attachments?: AssistantAttachment[];
   onOpen?(file: AssistantAttachment): void;
+  actionStatus?: Record<string, AssistantActionStatus>;
+  onResolveAction?(index: number, action: AssistantAction | null): Promise<void>;
 }) {
   if (role === "user") {
     return (
@@ -673,7 +736,24 @@ function Bubble({
         <Sparkles className="size-4" />
       </div>
       <div className="min-w-0 max-w-[92%] break-words text-[15px] leading-relaxed text-fg/95">
-        <Markdown>{content}</Markdown>
+        {splitActions(content).map((segment, i) =>
+          segment.kind === "text" ? (
+            <Markdown key={i}>{segment.text}</Markdown>
+          ) : segment.kind === "pending" ? (
+            <PendingActionCard key={i} />
+          ) : segment.index >= MAX_ACTIONS ? (
+            <p key={i} className="my-2 text-sm text-fg/70">
+              (Hay más de {MAX_ACTIONS} cambios en esta respuesta; pídele los demás aparte.)
+            </p>
+          ) : (
+            <ActionCard
+              key={i}
+              raw={segment.raw}
+              status={actionStatus?.[segment.index]}
+              onResolve={onResolveAction && ((action) => onResolveAction(segment.index, action))}
+            />
+          ),
+        )}
       </div>
     </div>
   );
