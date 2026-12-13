@@ -29,7 +29,8 @@ export function parseAttachments(value: unknown, userId: string): AssistantAttac
     if (
       typeof path !== "string" ||
       !path.startsWith(`${userId}/`) ||
-      path.includes("..") ||
+      !/^[^/]+$/.test(path.slice(userId.length + 1)) ||
+      path.endsWith("/..") ||
       path.length > 300 ||
       typeof name !== "string" ||
       !name.trim() ||

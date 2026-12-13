@@ -142,6 +142,7 @@ describe("herramientas y adjuntos", () => {
     expect(parseAttachments([file("u1/a.png")], "u1")).toEqual([file("u1/a.png")]);
     expect(parseAttachments([file("u2/a.png")], "u1")).toBeNull();
     expect(parseAttachments([file("u1/../u2/a.png")], "u1")).toBeNull();
+    expect(parseAttachments([file("u1/x-Guia...-parcial.pdf")], "u1")).toHaveLength(1);
     expect(parseAttachments([{ ...file("u1/a.exe"), mime_type: "application/x-msdownload" }], "u1")).toBeNull();
     expect(parseAttachments([file("u1/a.png", 11 * 1024 * 1024)], "u1")).toBeNull();
     expect(parseAttachments([1, 2, 3, 4].map((n) => file(`u1/${n}.png`)), "u1")).toBeNull();
