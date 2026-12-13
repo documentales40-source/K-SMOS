@@ -251,7 +251,8 @@ function AssistantChat({ userId }: { userId: string }) {
     abortRef.current = controller;
     let conversationId = activeRef.current;
     const uploaded: AssistantAttachment[] = [];
-    let saved = false;
+    let sent = false;
+    let rejected = false;
     try {
       if (attached.length) setStatus(attached.length === 1 ? "Subiendo archivo…" : "Subiendo archivos…");
       for (const file of attached) {
@@ -269,6 +270,7 @@ function AssistantChat({ userId }: { userId: string }) {
         if (controller.signal.aborted) throw new DOMException("Cancelado", "AbortError");
       }
       setStatus(attached.length ? "Leyendo tus archivos…" : null);
+      sent = true;
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: {
@@ -284,12 +286,12 @@ function AssistantChat({ userId }: { userId: string }) {
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
+        rejected = true;
         const body = (await response.json().catch(() => ({}))) as {
           error?: string;
         };
         throw new Error(body.error ?? "No se pudo obtener respuesta.");
       }
-      saved = true;
       setStatus(null);
       conversationId = response.headers.get("X-Conversation-Id") ?? conversationId;
       if (conversationId && conversationId !== activeRef.current) {
@@ -311,8 +313,9 @@ function AssistantChat({ userId }: { userId: string }) {
           setInput(message);
           setFiles(attached);
         }
-      } else if (!saved && attached.length) setFiles(attached);
-      if (!saved) await removeUploads(uploaded.map((f) => f.path));
+      } else if (!sent && attached.length) setFiles(attached);
+      // Si el servidor pudo guardar el mensaje (se canceló tras enviarlo), sus archivos se conservan.
+      if (!sent || rejected) await removeUploads(uploaded.map((f) => f.path));
     } finally {
       abortRef.current = null;
       if (conversationId && conversationId === activeRef.current) await loadMessages(conversationId);
