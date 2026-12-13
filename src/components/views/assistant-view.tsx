@@ -83,10 +83,11 @@ function AssistantChat({ userId }: { userId: string }) {
         .from("assistant_messages")
         .select("id, role, content")
         .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false })
+        .limit(1000);
       if (activeRef.current !== conversationId) return;
       if (error) setError("No se pudo cargar la conversación.");
-      else setMessages((data ?? []) as ChatMessage[]);
+      else setMessages(((data ?? []) as ChatMessage[]).reverse());
       setLoadingMessages(false);
     },
     [supabase],
