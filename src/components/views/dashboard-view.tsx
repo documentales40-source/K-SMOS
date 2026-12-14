@@ -9,6 +9,7 @@ import { EvaluationItem } from "@/components/academics/evaluation-item";
 import { GradeBadge } from "@/components/academics/grade-badge";
 import { NoActiveCycle } from "@/components/academics/no-cycle";
 import { PageLoader } from "@/components/academics/page-loader";
+import { TodayClassesCard } from "@/components/schedule/today-classes-card";
 import { PriorityTasksCard } from "@/components/tasks/priority-tasks-card";
 import { Card, EmptyState, PageHeader, ProgressBar } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
@@ -149,6 +150,8 @@ export function DashboardView() {
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <TodayClassesCard now={now} />
+
         <Card>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold text-fg">Próximas evaluaciones</h2>

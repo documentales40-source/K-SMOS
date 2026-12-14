@@ -20,6 +20,7 @@ const empty = (): Snapshot => ({
   goals: [],
   achievements: [],
   calendarEvents: [],
+  classSessions: [],
 });
 
 const KEY_BY_TABLE = {
@@ -35,6 +36,7 @@ const KEY_BY_TABLE = {
   goals: "goals",
   achievements: "achievements",
   calendar_events: "calendarEvents",
+  class_sessions: "classSessions",
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 // Datos demo guardados antes usaban "credits" (decimal opcional).
@@ -65,6 +67,7 @@ function write(snapshot: Snapshot) {
 
 const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
   academic_cycles: { is_active: false },
+  class_sessions: { room: null },
   calendar_events: { kind: "otro", start_time: null, location: null, notes: null },
   tasks: { subject_id: null, description: null, due_date: null, priority: "media", progress: 0 },
   resources: { subject_id: null, file_url: null, storage_path: null, file_name: null, file_size: null, mime_type: null, tags: [] },
@@ -172,10 +175,12 @@ export function createDemoRepository(): Repository {
         snapshot.cycles = snapshot.cycles.filter((c) => c.id !== id);
         snapshot.subjects = snapshot.subjects.filter((s) => !subjectIds.has(s.id));
         snapshot.evaluations = snapshot.evaluations.filter((e) => !subjectIds.has(e.subject_id));
+        snapshot.classSessions = snapshot.classSessions.filter((c) => !subjectIds.has(c.subject_id));
         detachSubjects(snapshot, subjectIds);
       } else if (table === "subjects") {
         snapshot.subjects = snapshot.subjects.filter((s) => s.id !== id);
         snapshot.evaluations = snapshot.evaluations.filter((e) => e.subject_id !== id);
+        snapshot.classSessions = snapshot.classSessions.filter((c) => c.subject_id !== id);
         detachSubjects(snapshot, new Set([id]));
       } else {
         const key = KEY_BY_TABLE[table];

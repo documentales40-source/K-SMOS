@@ -23,6 +23,7 @@ const snapshot = {
   academicTargets: [],
   goals: [],
   achievements: [],
+  classSessions: [],
   calendarEvents: [
     { id: "ev1", user_id: "u", title: "Reunión de grupo", kind: "reunion", date: "2026-12-18", start_time: "15:00:00", location: null, notes: null, created_at: "" },
   ],

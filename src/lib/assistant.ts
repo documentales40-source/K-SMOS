@@ -1,4 +1,5 @@
 import type { Snapshot } from "./data/repository";
+import { WEEKDAY_LABELS, compareSessions } from "./schedule";
 import { EVENT_KINDS } from "./calendar-events";
 import { ACTION_FENCE, MAX_ACTIONS } from "./assistant-actions";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, budgetUsage, currentMonth, expensesByCategory, formatMoney, goalPercent, monthSummary, monthlyTrend } from "./finance";
@@ -106,6 +107,17 @@ export function buildAssistantContext(data: Snapshot, today: string): string {
     }
   }
   lines.push("Escala de notas 0-10, se aprueba con 6.00. Promedio de materia = Σ(nota × %)/Σ% de las actividades con nota.");
+
+  // Horario
+  lines.push("\n## Horario semanal de clases (ciclo activo)");
+  const activeCycle = data.cycles.find((c) => c.is_active);
+  const classes = data.classSessions
+    .filter((c) => subjectsById.get(c.subject_id)?.cycle_id === activeCycle?.id)
+    .sort(compareSessions);
+  if (classes.length === 0) lines.push("Sin horario registrado.");
+  for (const c of classes) {
+    lines.push(`- ${WEEKDAY_LABELS[c.weekday].toLowerCase()} ${c.start_time.slice(0, 5)}-${c.end_time.slice(0, 5)}: ${subjectsById.get(c.subject_id)?.name ?? "materia"}${c.room ? ` · aula ${c.room}` : ""}`);
+  }
 
   // Tareas
   lines.push("\n## Tareas pendientes");
@@ -220,7 +232,7 @@ const ACTION_INSTRUCTIONS = [
   "Usa los [id:…] que aparecen en sus datos; nunca inventes un id. Convierte fechas como \"el viernes\" o \"mañana\" a AAAA-MM-DD a partir de la fecha de hoy (sin ejecutar código para eso).",
   "Si falta un dato obligatorio (por ejemplo la fecha de un evento o el monto de un gasto) o no está claro a qué registro se refiere, pregúntale antes de proponer el cambio.",
   "No digas que el cambio ya quedó hecho o registrado: dile que lo revise y toque Confirmar. Los mensajes anteriores indican entre corchetes qué propuestas confirmó o canceló.",
-  "No puedes cambiar otras cosas (materias, ciclos, presupuestos, metas, logros, recursos): explícale dónde hacerlo en la app.",
+  "No puedes cambiar otras cosas (materias, ciclos, horario de clases, presupuestos, metas, logros, recursos): explícale dónde hacerlo en la app.",
   "",
 ];
 

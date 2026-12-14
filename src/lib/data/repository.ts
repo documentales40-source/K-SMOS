@@ -1,5 +1,5 @@
 import type {
-  AcademicCycle, AcademicTarget, Achievement, Budget, CalendarEvent, Evaluation, Goal, Resource, SavingsGoal, Subject, Task, Transaction,
+  AcademicCycle, AcademicTarget, Achievement, Budget, CalendarEvent, ClassSession, Evaluation, Goal, Resource, SavingsGoal, Subject, Task, Transaction,
 } from "../types";
 
 export type Bucket = "resources" | "achievements";
@@ -17,6 +17,7 @@ export interface Snapshot {
   goals: Goal[];
   achievements: Achievement[];
   calendarEvents: CalendarEvent[];
+  classSessions: ClassSession[];
 }
 
 export interface TableRows {
@@ -32,6 +33,7 @@ export interface TableRows {
   goals: Goal;
   achievements: Achievement;
   calendar_events: CalendarEvent;
+  class_sessions: ClassSession;
 }
 
 export type TableName = keyof TableRows;
@@ -73,6 +75,9 @@ export function friendlyError(error: unknown): string {
   }
   if (/achievements_featured_limit/.test(message)) {
     return "Solo puedes destacar 3 logros. Quita la estrella de otro primero.";
+  }
+  if (/class_sessions_time_order/.test(message)) {
+    return "La hora de fin debe ser después de la hora de inicio.";
   }
   if (/exceeded the maximum allowed size|Payload too large/i.test(message)) {
     return "El archivo es demasiado grande (máximo 25 MB).";

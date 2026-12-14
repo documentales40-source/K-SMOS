@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, GraduationCap, LayoutGrid, List, PartyPopper, Plus } from "lucide-react";
+import { BookOpen, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, GraduationCap, LayoutGrid, List, PartyPopper, Plus } from "lucide-react";
 import { useData } from "@/components/providers/data-provider";
 import { CycleManager, CycleSwitcher } from "@/components/academics/cycle-manager";
 import { EvaluationForm } from "@/components/academics/evaluation-form";
 import { EvaluationItem } from "@/components/academics/evaluation-item";
 import { EventForm } from "@/components/calendar/event-form";
 import { EventItem } from "@/components/calendar/event-item";
+import { ClassForm } from "@/components/schedule/class-form";
+import { ClassItem } from "@/components/schedule/class-item";
+import { WeekSchedule } from "@/components/schedule/week-schedule";
 import { RemindersButton } from "@/components/pwa/reminders-button";
 import { PageLoader } from "@/components/academics/page-loader";
 import { Button, IconButton } from "@/components/ui/button";
@@ -15,16 +18,18 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { EVENT_KINDS, compareEvents, formatTime } from "@/lib/calendar-events";
 import { cn } from "@/lib/cn";
-import { MONTHS, WEEKDAYS_SHORT, daysUntil, formatLongDate, relativeDays, toISODate, todayISO } from "@/lib/dates";
-import type { CalendarEvent, Evaluation } from "@/lib/types";
+import { MONTHS, WEEKDAYS_SHORT, daysUntil, formatLongDate, parseISODate, relativeDays, toISODate, todayISO } from "@/lib/dates";
+import { isoWeekday, sessionsOn } from "@/lib/schedule";
+import type { CalendarEvent, ClassSession, Evaluation, Weekday } from "@/lib/types";
 
-type View = "month" | "agenda";
+type View = "month" | "agenda" | "schedule";
 type Entry = { type: "evaluation"; item: Evaluation } | { type: "event"; item: CalendarEvent };
 type FormState =
   | { kind: "closed" }
   | { kind: "choose"; date?: string }
   | { kind: "evaluation"; evaluation: Evaluation | null; date?: string }
-  | { kind: "event"; event: CalendarEvent | null; date?: string };
+  | { kind: "event"; event: CalendarEvent | null; date?: string }
+  | { kind: "class"; session: ClassSession | null; weekday?: Weekday };
 
 function buildMonthGrid(month: Date): Date[] {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -41,7 +46,7 @@ function buildMonthGrid(month: Date): Date[] {
 }
 
 export function CalendarView() {
-  const { loading, activeSubjects, evaluations, calendarEvents, subjectById } = useData();
+  const { loading, activeSubjects, activeClassSessions, evaluations, calendarEvents, subjectById } = useData();
   const [view, setView] = useState<View>("month");
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -53,7 +58,8 @@ export function CalendarView() {
   const [form, setForm] = useState<FormState>({ kind: "closed" });
 
   useEffect(() => {
-    if (window.matchMedia("(max-width: 639px)").matches) setView("agenda");
+    if (window.location.hash === "#horario") setView("schedule");
+    else if (window.matchMedia("(max-width: 639px)").matches) setView("agenda");
   }, []);
 
   const byDate = useMemo(() => {
@@ -72,9 +78,11 @@ export function CalendarView() {
   const today = todayISO();
   const grid = buildMonthGrid(month);
   const selectedEvents = byDate.get(selected) ?? [];
+  const selectedClasses = sessionsOn(activeClassSessions, isoWeekday(parseISODate(selected)));
   const agendaDates = [...byDate.keys()].filter((date) => showPast || date >= today).sort();
 
   const openNew = (date?: string) => setForm({ kind: "choose", date });
+  const openClass = (session: ClassSession | null, weekday?: Weekday) => setForm({ kind: "class", session, weekday });
   const openEntry = (entry: Entry) =>
     setForm(entry.type === "evaluation" ? { kind: "evaluation", evaluation: entry.item } : { kind: "event", event: entry.item });
   const closeForm = () => setForm({ kind: "closed" });
@@ -117,6 +125,7 @@ export function CalendarView() {
                 {([
                   ["month", LayoutGrid, "Mes"],
                   ["agenda", List, "Agenda"],
+                  ["schedule", CalendarClock, "Horario"],
                 ] as const).map(([value, Icon, label]) => (
                   <button
                     key={value}
@@ -132,14 +141,16 @@ export function CalendarView() {
                   </button>
                 ))}
               </div>
-              <Button onClick={() => openNew(view === "month" ? selected : today)}>
+              <Button onClick={() => (view === "schedule" ? openClass(null) : openNew(view === "month" ? selected : today))}>
                 <Plus className="size-4" /> Agregar
               </Button>
           </>
         }
       />
 
-      {view === "month" ? (
+      {view === "schedule" ? (
+        <WeekSchedule onOpen={(session) => openClass(session)} onAdd={(weekday) => openClass(null, weekday)} />
+      ) : view === "month" ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <Card className="p-3 sm:p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -234,12 +245,27 @@ export function CalendarView() {
                 <Plus className="size-5" />
               </IconButton>
             </div>
-            {selectedEvents.length === 0 ? (
+            {selectedEvents.length === 0 && selectedClasses.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted">Nada para este día.</p>
             ) : (
               <div className="-mx-3">
                 {selectedEvents.map(renderEntry)}
               </div>
+            )}
+            {selectedClasses.length > 0 && (
+              <>
+                <p className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wide text-fg/70">Clases</p>
+                <div className="-mx-3">
+                  {selectedClasses.map((session) => (
+                    <ClassItem
+                      key={session.id}
+                      session={session}
+                      subject={subjectById.get(session.subject_id)}
+                      onClick={() => openClass(session)}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </Card>
         </div>
@@ -287,7 +313,7 @@ export function CalendarView() {
 
       <CycleManager open={managerOpen} onClose={() => setManagerOpen(false)} />
       <Modal open={form.kind === "choose"} onClose={closeForm} title="¿Qué quieres agregar?">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           {([
             {
               type: "evaluation",
@@ -307,6 +333,15 @@ export function CalendarView() {
               ring: "hover:border-pulse/50 hover:bg-pulse/10",
               disabled: false,
             },
+            {
+              type: "class",
+              Icon: BookOpen,
+              title: "Clase",
+              text: activeSubjects.length ? "Una clase de tu horario semanal, con hora y aula." : "Primero agrega una materia en el ciclo activo.",
+              color: "text-nebula",
+              ring: "hover:border-nebula/50 hover:bg-nebula/10",
+              disabled: !activeSubjects.length,
+            },
           ] as const).map(({ type, Icon, title, text, color, ring, disabled }) => (
             <button
               key={type}
@@ -314,7 +349,13 @@ export function CalendarView() {
               disabled={disabled}
               onClick={() => {
                 const date = form.kind === "choose" ? form.date : undefined;
-                setForm(type === "evaluation" ? { kind: "evaluation", evaluation: null, date } : { kind: "event", event: null, date });
+                setForm(
+                  type === "evaluation"
+                    ? { kind: "evaluation", evaluation: null, date }
+                    : type === "event"
+                      ? { kind: "event", event: null, date }
+                      : { kind: "class", session: null, weekday: date ? isoWeekday(parseISODate(date)) : undefined },
+                );
               }}
               className={cn(
                 "flex flex-col items-start gap-2 rounded-2xl border border-nebula/15 bg-deep/60 p-4 text-left transition-colors",
@@ -333,6 +374,12 @@ export function CalendarView() {
         open={form.kind === "evaluation"}
         evaluation={form.kind === "evaluation" ? form.evaluation : null}
         defaultDate={form.kind === "evaluation" ? form.date : undefined}
+        onClose={closeForm}
+      />
+      <ClassForm
+        open={form.kind === "class"}
+        session={form.kind === "class" ? form.session : null}
+        defaultWeekday={form.kind === "class" ? form.weekday : undefined}
         onClose={closeForm}
       />
       <EventForm
