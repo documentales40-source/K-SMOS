@@ -78,7 +78,10 @@ export function ClassForm({
         ) as Partial<typeof values>;
         if (Object.keys(patch).length > 0) await updateClassSession(session.id, patch);
       } else {
-        for (const weekday of days) await createClassSession({ ...base, weekday });
+        for (const weekday of days) {
+          await createClassSession({ ...base, weekday });
+          setDays((current) => current.filter((d) => d !== weekday));
+        }
       }
       onClose();
     } catch (err) {
