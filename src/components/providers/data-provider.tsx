@@ -17,8 +17,10 @@ import type {
   NewGoal,
   Budget,
   CalendarEvent,
+  ClassSession,
   Evaluation,
   NewCalendarEvent,
+  NewClassSession,
   NewBudget,
   NewEvaluation,
   NewResource,
@@ -94,9 +96,14 @@ interface DataContextValue extends Snapshot {
   createCalendarEvent(values: NewCalendarEvent): Promise<CalendarEvent>;
   updateCalendarEvent(id: string, values: Partial<NewCalendarEvent>): Promise<void>;
   deleteCalendarEvent(id: string): Promise<void>;
+  /** Clases del horario de las materias del ciclo activo. */
+  activeClassSessions: ClassSession[];
+  createClassSession(values: NewClassSession): Promise<ClassSession>;
+  updateClassSession(id: string, values: Partial<NewClassSession>): Promise<void>;
+  deleteClassSession(id: string): Promise<void>;
 }
 
-type FinanceTable = "transactions" | "budgets" | "savings_goals" | "academic_targets" | "goals" | "achievements" | "calendar_events";
+type FinanceTable = "transactions" | "budgets" | "savings_goals" | "academic_targets" | "goals" | "achievements" | "calendar_events" | "class_sessions";
 const FINANCE_KEYS = {
   transactions: "transactions",
   budgets: "budgets",
@@ -105,6 +112,7 @@ const FINANCE_KEYS = {
   goals: "goals",
   achievements: "achievements",
   calendar_events: "calendarEvents",
+  class_sessions: "classSessions",
 } as const;
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -122,6 +130,7 @@ const EMPTY: Snapshot = {
   goals: [],
   achievements: [],
   calendarEvents: [],
+  classSessions: [],
 };
 
 const detachSubjects = <T extends { subject_id: string | null }>(rows: T[], subjectIds: Set<string>): T[] =>
@@ -229,6 +238,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         cycles: s.cycles.filter((c) => c.id !== id),
         subjects: s.subjects.filter((sub) => !subjectIds.has(sub.id)),
         evaluations: s.evaluations.filter((e) => !subjectIds.has(e.subject_id)),
+        classSessions: s.classSessions.filter((c) => !subjectIds.has(c.subject_id)),
         tasks: detachSubjects(s.tasks, subjectIds),
         resources: detachSubjects(s.resources, subjectIds),
       };
@@ -252,6 +262,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ...s,
       subjects: s.subjects.filter((sub) => sub.id !== id),
       evaluations: s.evaluations.filter((e) => e.subject_id !== id),
+      classSessions: s.classSessions.filter((c) => c.subject_id !== id),
       tasks: detachSubjects(s.tasks, new Set([id])),
       resources: detachSubjects(s.resources, new Set([id])),
     }));
@@ -439,6 +450,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       error,
       activeCycle,
       activeSubjects,
+      activeClassSessions: snapshot.classSessions.filter((c) => activeSubjects.some((s) => s.id === c.subject_id)),
       evaluationsBySubject,
       subjectById: new Map(snapshot.subjects.map((s) => [s.id, s])),
       refresh,
@@ -485,6 +497,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       createCalendarEvent: (values) => insertRow("calendar_events", values),
       updateCalendarEvent: async (id, values) => void (await updateRow("calendar_events", id, values)),
       deleteCalendarEvent: (id) => removeRow("calendar_events", id),
+      createClassSession: (values) => insertRow("class_sessions", values),
+      updateClassSession: async (id, values) => void (await updateRow("class_sessions", id, values)),
+      deleteClassSession: (id) => removeRow("class_sessions", id),
     };
   }, [snapshot, loading, error, refresh, createCycle, renameCycle, deleteCycle, setActiveCycle,
     createSubject, updateSubject, deleteSubject, createEvaluation, updateEvaluation, deleteEvaluation,

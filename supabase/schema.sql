@@ -606,6 +606,47 @@ begin
   end if;
 end $$;
 
+-- =====================================================================
+-- Horario semanal de clases
+-- =====================================================================
+create table if not exists public.class_sessions (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  subject_id  uuid not null references public.subjects (id) on delete cascade,
+  -- 1 = lunes … 7 = domingo
+  weekday     smallint not null check (weekday between 1 and 7),
+  start_time  time not null,
+  end_time    time not null,
+  room        text check (room is null or char_length(room) <= 80),
+  created_at  timestamptz not null default now(),
+  constraint class_sessions_time_order check (end_time > start_time)
+);
+create index if not exists class_sessions_user_idx on public.class_sessions (user_id, weekday);
+create index if not exists class_sessions_subject_idx on public.class_sessions (subject_id);
+
+revoke all on public.class_sessions from anon;
+grant select, insert, update, delete on public.class_sessions to authenticated;
+alter table public.class_sessions enable row level security;
+
+drop policy if exists "class_sessions_own" on public.class_sessions;
+create policy "class_sessions_own" on public.class_sessions
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.subjects s where s.id = subject_id and s.user_id = auth.uid())
+  );
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'class_sessions'
+  ) then
+    alter publication supabase_realtime add table public.class_sessions;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- Asistente (Gemini): conversaciones y mensajes, privados por usuario
 -- ---------------------------------------------------------------------------

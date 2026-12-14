@@ -207,6 +207,24 @@ export interface CalendarEvent {
 
 export type NewCalendarEvent = Pick<CalendarEvent, "title" | "kind" | "date" | "start_time" | "location" | "notes">;
 
+/** 1 = lunes … 7 = domingo. */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** Clase del horario semanal; se repite cada semana mientras la materia esté en el ciclo activo. */
+export interface ClassSession {
+  id: string;
+  user_id: string;
+  subject_id: string;
+  weekday: Weekday;
+  /** "HH:MM" */
+  start_time: string;
+  end_time: string;
+  room: string | null;
+  created_at: string;
+}
+
+export type NewClassSession = Pick<ClassSession, "subject_id" | "weekday" | "start_time" | "end_time" | "room">;
+
 export type AssistantRole = "user" | "model";
 
 export interface AssistantConversation {

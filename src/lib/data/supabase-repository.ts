@@ -15,6 +15,7 @@ const TABLES: TableName[] = [
   "goals",
   "achievements",
   "calendar_events",
+  "class_sessions",
 ];
 const SIGNED_URL_SECONDS = 60 * 10;
 
@@ -38,6 +39,15 @@ function normalize<K extends TableName>(table: K, row: TableRows[K]): TableRows[
   if (table === "calendar_events") {
     const event = row as TableRows["calendar_events"];
     return { ...event, start_time: event.start_time ? event.start_time.slice(0, 5) : null } as TableRows[K];
+  }
+  if (table === "class_sessions") {
+    const session = row as TableRows["class_sessions"];
+    return {
+      ...session,
+      weekday: Number(session.weekday),
+      start_time: session.start_time.slice(0, 5),
+      end_time: session.end_time.slice(0, 5),
+    } as TableRows[K];
   }
   if (table === "tasks") {
     const task = row as TableRows["tasks"];
@@ -106,7 +116,7 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
   const knownIds = new Set<string>();
   return {
     async loadAll(): Promise<Snapshot> {
-      const [cycles, subjects, evaluations, tasks, resources, transactions, budgets, savingsGoals, academicTargets, goals, achievements, calendarEvents] = await Promise.all([
+      const [cycles, subjects, evaluations, tasks, resources, transactions, budgets, savingsGoals, academicTargets, goals, achievements, calendarEvents, classSessions] = await Promise.all([
         selectAll(client, "academic_cycles"),
         selectAll(client, "subjects"),
         selectAll(client, "evaluations"),
@@ -119,11 +129,12 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
         selectAll(client, "goals"),
         selectAll(client, "achievements"),
         selectAll(client, "calendar_events"),
+        selectAll(client, "class_sessions"),
       ]);
       knownIds.clear();
       for (const row of [
         ...cycles, ...subjects, ...evaluations, ...tasks, ...resources, ...transactions, ...budgets, ...savingsGoals,
-        ...academicTargets, ...goals, ...achievements, ...calendarEvents,
+        ...academicTargets, ...goals, ...achievements, ...calendarEvents, ...classSessions,
       ]) knownIds.add(row.id);
       return {
         cycles,
@@ -138,6 +149,7 @@ export function createSupabaseRepository(client: SupabaseClient, userId: string)
         goals: goals.map((row) => normalize("goals", row)),
         achievements: achievements.map((row) => normalize("achievements", row)),
         calendarEvents: calendarEvents.map((row) => normalize("calendar_events", row)),
+        classSessions: classSessions.map((row) => normalize("class_sessions", row)),
       };
     },
 

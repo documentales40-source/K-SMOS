@@ -36,6 +36,10 @@ const snapshot = (overrides: Partial<Snapshot> = {}): Snapshot => ({
   academicTargets: [],
   goals: [],
   achievements: [],
+  classSessions: [
+    { ...base, id: "cl1", subject_id: "s1", weekday: 3, start_time: "10:00", end_time: "11:40", room: "3B" },
+    { ...base, id: "cl0", subject_id: "s1", weekday: 1, start_time: "07:00", end_time: "08:40", room: null },
+  ],
   calendarEvents: [
     { ...base, id: "ev1", title: "Cumple de Ana", kind: "cumpleanos", date: "2026-12-10", start_time: "18:00:00", location: "Casa", notes: null },
     { ...base, id: "ev2", title: "Viejo", kind: "otro", date: "2026-09-01", start_time: null, location: null, notes: null },
@@ -51,6 +55,10 @@ describe("buildAssistantContext", () => {
     expect(context).toContain("Cálculo I (MAT1) [id:s1] · 4 UV · nota: 8.00");
     expect(context).toContain("Parcial 2 [id:e2]: 30% · nota sin nota · fecha 2026-12-05");
     expect(context).toContain("CUM (promedio global de carrera): 8.00");
+  });
+
+  it("incluye el horario ordenado por día y hora", () => {
+    expect(context).toContain("## Horario semanal de clases (ciclo activo)\n- lunes 07:00-08:40: Cálculo I\n- miércoles 10:00-11:40: Cálculo I · aula 3B");
   });
 
   it("lista solo tareas pendientes y cuenta las completadas", () => {
